@@ -1,0 +1,185 @@
+/* =========================================================================
+   Analysis stage navigation: Previous · [1 Area — 2 Crop — 3 Moisture] · Next
+   ========================================================================= */
+
+.stage-nav {
+  margin-top: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+}
+
+.stage-nav--history {
+  border: 0;
+  box-shadow: none;
+  background: var(--surface-2);
+}
+
+.stage-nav--transitioning { pointer-events: none; }
+
+.stage-nav-inner {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+}
+
+.stage-nav-arrow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stage-nav-prev-btn {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+}
+
+.stage-nav-prev-btn:not(:disabled):hover { background: var(--surface-2); color: var(--text); }
+
+.stage-nav-next-btn {
+  background: var(--brand);
+  border: 1px solid var(--brand);
+  color: #fff;
+}
+
+.stage-nav-next-btn:not(:disabled):hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+
+.stage-nav-arrow-btn:disabled {
+  opacity: 0.45;
+}
+
+.stage-nav-next-btn:disabled {
+  background: var(--surface-3);
+  border-color: var(--border);
+  color: var(--text-3);
+  opacity: 1;
+}
+
+.stage-nav-progress {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.stage-nav-steps {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 440px);
+}
+
+.stage-nav-track {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 13px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.stage-nav-track-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+  transition: width 0.3s ease;
+}
+
+.stage-nav-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  background: none;
+}
+
+.stage-nav-step:disabled { cursor: default; }
+
+.stage-nav-step-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-weight: 650;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-3);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stage-nav-step-label {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.stage-nav-step--active .stage-nav-step-dot {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 0 0 4px var(--brand-100);
+}
+
+.stage-nav-step--active .stage-nav-step-label { color: var(--text); font-weight: 600; }
+
+.stage-nav-step--completed .stage-nav-step-dot {
+  border-color: var(--brand);
+  background: var(--brand-50);
+  color: var(--brand);
+}
+
+.stage-nav-step--completed .stage-nav-step-label { color: var(--text-2); }
+
+.stage-nav-step:not(:disabled):hover .stage-nav-step-dot { border-color: var(--brand); color: var(--brand); }
+.stage-nav-step:not(:disabled):hover .stage-nav-step-label { color: var(--text); }
+
+.stage-nav-step--upcoming:disabled .stage-nav-step-dot { background: var(--surface-2); }
+
+.stage-nav-step-result-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: var(--brand-bright);
+}
+
+/* Page enter transitions (kept short and subtle) */
+.stage-page-wrapper { display: flex; flex-direction: column; gap: 20px; }
+
+.stage-page-content { animation: stageContentFade 0.25s ease both; }
+
+@keyframes stageContentFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.stage-page-enter,
+.stage-page-enter--back { animation: none; }
+
+@media (max-width: 640px) {
+  .stage-nav-inner { grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; }
+  .stage-nav-progress { grid-column: 1 / -1; grid-row: 1; }
+  .stage-nav-prev-btn { grid-row: 2; justify-content: center; }
+  .stage-nav-next-btn { grid-row: 2; justify-content: center; }
+}

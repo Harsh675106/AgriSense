@@ -1,0 +1,2 @@
+# Raw downloaded source data (DES/UPAg pages): keep it out of GitHub's language stats.
+backend/data/sources/** linguist-vendored

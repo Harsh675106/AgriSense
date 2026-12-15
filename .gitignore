@@ -1,0 +1,92 @@
+# AgriSense: Python (backend/) + Node (frontend/) monorepo
+
+# ---------------------------------------------------------------
+# Secrets / local environment
+# Real .env files hold API keys and passwords: never commit them.
+# The *.env.example templates SHOULD be committed (no real values).
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------------------------------------------------------------
+# Node / frontend
+# ---------------------------------------------------------------
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.tsbuildinfo
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.eslintcache
+
+# ---------------------------------------------------------------
+# Python / backend
+# ---------------------------------------------------------------
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local databases (contain user accounts and password hashes)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Docker volume data
+postgres_data/
+
+# Logs
+*.log
+logs/
+
+# ---------------------------------------------------------------
+# LaTeX build artifacts (report/); the .tex sources and PDF stay tracked
+# ---------------------------------------------------------------
+report/**/*.aux
+report/**/*.fdb_latexmk
+report/**/*.fls
+report/**/*.out
+report/**/*.toc
+report/**/*.lof
+report/**/*.lot
+report/**/*.synctex.gz
+report/**/*.bbl
+report/**/*.blg
+
+# ---------------------------------------------------------------
+# OS / editor
+# ---------------------------------------------------------------
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code files (kept on this PC only)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
