@@ -213,7 +213,8 @@ class WeatherService:
         )
         fetch_ms = round((time.perf_counter() - started) * 1000, 1)
         parsed = WeatherService._normalize_payload(raw, latitude, longitude, fetch_ms, location_meta)
-        _weather_cache[cache_key] = parsed
+        if not raw.get("_stale_note"):  # a saved stand-in is not kept, so the next visit asks Open-Meteo again
+            _weather_cache[cache_key] = parsed
         return parsed
 
     @staticmethod
@@ -247,12 +248,20 @@ class WeatherService:
         dl = data.get("daily") or {}
         now_dt = (now or datetime.now(IST_TZ)).astimezone(IST_TZ)
         model = data.get("_model") or PRIMARY_MODEL
+        # When the forecast was downloaded: earlier than now if it came from the saved copy
+        try:
+            fetched_dt = datetime.fromisoformat(data["_fetched_at"]).astimezone(IST_TZ) if data.get("_fetched_at") else now_dt
+        except (TypeError, ValueError):
+            fetched_dt = now_dt
+        notes = [data.get("_stale_note")]
+        if model != PRIMARY_MODEL:
+            notes.append("ECMWF IFS was unavailable; this forecast comes from Open-Meteo's best-match models.")
 
         metadata = ModelMetadata(
             model_code=model,
             primary_model=data.get("_model_label") or MODEL_LABELS.get(model, model),
             grid_resolution=MODEL_GRIDS.get(model, "unknown"),
-            model_note=None if model == PRIMARY_MODEL else "ECMWF IFS was unavailable; this forecast comes from Open-Meteo's best-match models.",
+            model_note=" ".join(n for n in notes if n) or None,
             elevation_m=data.get("elevation"),
             latitude=data.get("latitude", latitude),
             longitude=data.get("longitude", longitude),
@@ -260,7 +269,7 @@ class WeatherService:
             timezone_abbreviation=data.get("timezone_abbreviation", "IST"),
             generation_time_ms=data.get("generationtime_ms", fetch_ms),
             cached=False,
-            fetched_at_ist=now_dt.strftime("%Y-%m-%d %H:%M:%S IST"),
+            fetched_at_ist=fetched_dt.strftime("%Y-%m-%d %H:%M:%S IST"),
         )
 
         # ---------------- daily

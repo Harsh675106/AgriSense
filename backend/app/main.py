@@ -12,6 +12,7 @@ from app.api.fields import router as fields_router
 from app.api.weather import router as weather_router
 from app.core.config import settings
 from app.core.database import Base, engine
+import app.services.weather_store  # noqa: F401  (registers the weather_cache table for create_all)
 from app.services.external_status import run_startup_checks
 
 logger = logging.getLogger("agrisense.main")

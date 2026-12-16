@@ -28,7 +28,7 @@ from app.services.crop.crop_calendar import (
     root_depth_m,
 )
 from app.services.gee.soil_service import available_water_mm
-from app.services.open_meteo_client import WeatherDataError, daily_rows, fetch_forecast
+from app.services.open_meteo_client import WeatherDataError, daily_rows, fetch_forecast, source_label
 
 logger = logging.getLogger("agrisense.irrigation")
 
@@ -81,7 +81,7 @@ async def _weather(latitude: float, longitude: float, past_days: int) -> tuple[L
         daily=("et0_fao_evapotranspiration", "precipitation_sum", "precipitation_probability_max"),
         past_days=past_days, forecast_days=FORECAST_DAYS + 1,
     )
-    return daily_rows(data), data["_model_label"]
+    return daily_rows(data), source_label(data)
 
 
 def _paddy_advice(stage: Optional[Dict[str, Any]], etc_today: Optional[float], etc_7: Optional[float]) -> Dict[str, Any]:

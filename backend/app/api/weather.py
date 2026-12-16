@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.models.field import Field
 from app.models.user import User
 from app.schemas.weather import WeatherResponse
+from app.services.open_meteo_client import WeatherDataError
 from app.services.weather_service import WeatherService
 
 logger = logging.getLogger("agrisense.api.weather")
@@ -63,5 +64,6 @@ async def get_weather_forecast(
         logger.exception("Weather forecast retrieval failed for (%s, %s): %s", latitude, longitude, exc)
         raise HTTPException(
             status_code=503,
-            detail=f"Weather service temporarily unavailable: {str(exc)}",
+            # Weather errors are already short, plain sentences (no request URL)
+            detail=str(exc) if isinstance(exc, WeatherDataError) else f"Weather service temporarily unavailable: {exc}",
         ) from exc

@@ -7,7 +7,9 @@ days for a normal season, so days since sowing are converted to "temperature-adj
 
 GDD per day = max(0, (min(Tmax, cap) + max(Tmin, base)) / 2 - base).
 This season: ERA5 archive (about 5 days behind) plus the last days from the forecast service.
-Normal: mean of the previous 10 full years of ERA5 at the same location.
+Normal: mean of the previous 10 full years of ERA5 at the same location, rounded to 0.1 degree (about 10 km;
+ERA5-Land's grid) so nearby fields share one download. That download counts as about 260 calls against
+Open-Meteo's free limit, and it is kept in the database for a year (open_meteo_client.py).
 """
 from __future__ import annotations
 
@@ -50,7 +52,7 @@ async def normal_daily_gdd(lat: float, lon: float, base: float, cap: float, refe
     """Mean GDD per calendar day (MM-DD) over the NORMAL_YEARS full years before reference_year."""
     first = date(reference_year - NORMAL_YEARS, 1, 1)
     last = date(reference_year - 1, 12, 31)
-    data = await fetch_archive_daily(lat, lon, first, last, ("temperature_2m_max", "temperature_2m_min"))
+    data = await fetch_archive_daily(round(lat, 1), round(lon, 1), first, last, ("temperature_2m_max", "temperature_2m_min"))
     sums: Dict[str, List[float]] = {}
     for row in daily_rows(data):
         value = daily_gdd(row.get("temperature_2m_max"), row.get("temperature_2m_min"), base, cap)
