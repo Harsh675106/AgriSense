@@ -1,6 +1,7 @@
 import os
 import json
 import time
+import base64
 import logging
 import threading
 from pathlib import Path
@@ -8,6 +9,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 import ee
+from google.oauth2 import service_account
 
 from app.core.config import BASE_DIR  # noqa: E402
 
@@ -86,6 +88,98 @@ def _require_project_env():
     return project
 
 
+# A service-account key file is a JSON object of about 2,300 characters whose private_key holds a PEM block.
+_KEY_FIELDS = ("type", "client_email", "private_key")
+_PEM_BEGIN, _PEM_END = "-----BEGIN PRIVATE KEY-----", "-----END PRIVATE KEY-----"
+_KEY_VAR = "GEE_SERVICE_ACCOUNT_KEY_JSON"
+
+
+def _normalize_private_key(key: str) -> str:
+    """Rebuild the PEM block when a dashboard paste changed its line breaks.
+
+    The key file stores them as \\n escapes. A paste can leave the two characters backslash + n,
+    or turn them into spaces; the PEM reader needs real line breaks (64 characters per line)."""
+    key = key.replace("\\n", "\n").strip()
+    if _PEM_BEGIN in key and _PEM_END in key:
+        body = "".join(key.split(_PEM_BEGIN, 1)[1].split(_PEM_END, 1)[0].split())
+        key = "\n".join([_PEM_BEGIN, *(body[i:i + 64] for i in range(0, len(body), 64)), _PEM_END]) + "\n"
+    return key
+
+
+def _decode_key_text(text: str) -> Any:
+    """JSON of the key from the forms a paste produces: the file as is, one line, wrapped in quotes,
+    JSON-encoded as a string, or base64 of the file. strict=False accepts real line breaks inside the
+    private key string. Raises the first ValueError when no form decodes."""
+    attempts = [text]
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
+        attempts.append(text[1:-1].strip())
+    if not text.startswith(("{", "'", '"')):
+        try:
+            attempts.append(base64.b64decode(text).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            pass
+    first_error = None
+    for attempt in attempts:
+        try:
+            value = json.loads(attempt, strict=False)
+            if isinstance(value, str):
+                value = json.loads(value, strict=False)
+            return value
+        except ValueError as exc:
+            first_error = first_error or exc
+    raise first_error
+
+
+def _key_problem(text: str, exc: ValueError) -> str:
+    """Why the value is not a key, without repeating any of it (the message reaches log and browser)."""
+    where = f"{exc.msg} at line {exc.lineno}, column {exc.colno}" if isinstance(exc, json.JSONDecodeError) else "unreadable"
+    if text.lower().endswith(".json") or text.startswith(("/", "./", "backend")) or text[1:3] == ":\\":
+        hint = "It looks like a file path: paste the contents of the key file, not its name."
+    elif len(text) < 1000:
+        hint = "A key is about 2,300 characters, so the pasted value looks cut off. Paste the whole key file contents."
+    else:
+        hint = "Paste the whole key file contents again, or a one-line copy of it."
+    return f"{_KEY_VAR} is not valid JSON ({where}; {len(text)} characters). {hint}"
+
+
+def parse_service_account_key(raw: str) -> dict:
+    """The service-account key in GEE_SERVICE_ACCOUNT_KEY_JSON, as a dict ready for google-auth.
+
+    Hosting dashboards change pasted text (line breaks, quotes), and Earth Engine's own reader takes
+    only strict JSON, so the first Render deploy (Dec 2026) failed with "not valid JSON". Error
+    messages describe the problem but never contain the value."""
+    text = (raw or "").strip().lstrip("\ufeff").strip()
+    if not text:
+        raise EnvironmentError(f"{_KEY_VAR} is empty. Paste the whole key file contents.")
+    try:
+        info = _decode_key_text(text)
+    except ValueError as exc:
+        raise EnvironmentError(_key_problem(text, exc)) from None
+    if not isinstance(info, dict):
+        raise EnvironmentError(f"{_KEY_VAR} is JSON but not a key file. Paste the whole key file contents.")
+    missing = [field for field in _KEY_FIELDS if not info.get(field)]
+    if missing:
+        raise EnvironmentError(
+            f"{_KEY_VAR} is missing {', '.join(missing)}. Paste the whole service-account key file "
+            "(Google Cloud > IAM > Service accounts > Keys)."
+        )
+    if info["type"] != "service_account":
+        raise EnvironmentError(f"{_KEY_VAR} holds a '{info['type']}' credential, not a service-account key.")
+    return {**info, "private_key": _normalize_private_key(str(info["private_key"]))}
+
+
+def _credentials_from_key_json(raw: str) -> tuple[Any, str]:
+    info = parse_service_account_key(raw)
+    try:
+        # What ee.ServiceAccountCredentials does for a JSON key, minus its strict-JSON parsing
+        credentials = service_account.Credentials.from_service_account_info(info, scopes=ee.oauth.SCOPES)
+    except ValueError:
+        raise EnvironmentError(
+            f"{_KEY_VAR}: the private key in it could not be read. Paste the whole key file contents again."
+        ) from None
+    return credentials, f"service account {info['client_email']} ({_KEY_VAR})"
+
+
 def _load_credentials() -> tuple[Any, str]:
     """Pick the Earth Engine credentials. Returns (credentials, description of the source).
 
@@ -102,12 +196,7 @@ def _load_credentials() -> tuple[Any, str]:
     key_file = (os.getenv("GEE_SERVICE_ACCOUNT_KEY_FILE") or "").strip()
 
     if key_json:
-        try:
-            info = json.loads(key_json)
-        except ValueError as exc:
-            raise EnvironmentError("GEE_SERVICE_ACCOUNT_KEY_JSON is not valid JSON. Paste the whole key file contents.") from exc
-        credentials = ee.ServiceAccountCredentials(key_data=key_json)
-        return credentials, f"service account {info.get('client_email', '(unknown)')} (GEE_SERVICE_ACCOUNT_KEY_JSON)"
+        return _credentials_from_key_json(key_json)
 
     if key_file:
         path = Path(key_file)
