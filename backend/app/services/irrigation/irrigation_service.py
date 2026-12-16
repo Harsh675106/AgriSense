@@ -103,11 +103,154 @@ def _paddy_advice(stage: Optional[Dict[str, Any]], etc_today: Optional[float], e
     return {"status": "paddy_ponding", "headline": headline, "reasons": reasons}
 
 
+PRE_SOWING_DEPTH_M = 0.30   # seed and early-root zone refilled by a pre-sowing irrigation (rauni)
+MAX_SCHEDULE_ROWS = 6
+
+
+def first_irrigation_schedule(first_days: tuple[int, int], sown_after: date, today: date) -> List[Dict[str, Any]]:
+    """For each week of possible sowing dates up to today: when the first irrigation (PAU day range) falls due."""
+    rows: List[Dict[str, Any]] = []
+    week_start = max(sown_after, today - timedelta(days=7 * MAX_SCHEDULE_ROWS - 1))
+    while week_start <= today:
+        week_end = min(week_start + timedelta(days=6), today)
+        due_from = week_start + timedelta(days=first_days[0])
+        due_to = week_end + timedelta(days=first_days[1])
+        state = "due_now" if due_from <= today <= due_to else "upcoming" if due_from > today else "passed"
+        rows.append({
+            "sown_from": week_start.isoformat(),
+            "sown_to": week_end.isoformat(),
+            "first_irrigation_from": due_from.isoformat(),
+            "first_irrigation_to": due_to.isoformat(),
+            "state": state,
+        })
+        week_start = week_end + timedelta(days=1)
+    return rows
+
+
+async def _awaiting_crop_advice(
+    base: Dict[str, Any],
+    *,
+    context: Dict[str, Any],
+    latitude: float,
+    longitude: float,
+    area_m2: float,
+    soil: Optional[Dict[str, Any]],
+    irrigation_method: Optional[str],
+    today: date,
+) -> Dict[str, Any]:
+    """No crop visible: sowing-time advice for the crop the district grows, never a claim that the field is sown."""
+    expected = context.get("expected_crop") or {}
+    crop = expected.get("label")
+    params = crop_params(crop)
+    out: Dict[str, Any] = {
+        **base,
+        "crop": crop,
+        "crop_basis": "district_statistics" if crop else None,
+        "crop_probability": expected.get("probability"),
+        "sowing_context": context,
+        "inputs_missing": ["sowing date"],
+    }
+    if not context.get("in_sowing_period"):
+        nxt = context.get("next_sowing_period") or {}
+        reasons = [r for r in (base.get("reasons"), nxt.get("text")) if r]
+        if crop:
+            reasons.append(expected["basis_text"])
+        return {**out, "status": "no_crop", "headline": context.get("headline") or "No crop on the field, so no crop irrigation is needed now.",
+                "reasons": reasons}
+
+    season = context.get("season")
+    reasons: List[str] = []
+    if context.get("visibility_text"):
+        reasons.append(context["visibility_text"])
+
+    # 7-day weather: reference crop water use and rain, and what a just-sown crop would use (FAO-56 initial Kc)
+    try:
+        rows, model_label = await _weather(latitude, longitude, 1)
+        out["weather_model"] = model_label
+    except WeatherDataError as exc:
+        rows = []
+        reasons.append(f"Weather forecast unavailable: {exc}")
+    kc_ini = params["kc"][0] if params else None
+    daily = []
+    for row in rows:
+        day = date.fromisoformat(row["date"])
+        if day < today:
+            continue
+        et0, rain = row.get("et0_fao_evapotranspiration"), row.get("precipitation_sum")
+        daily.append({
+            "date": row["date"],
+            "forecast": True,
+            "et0_mm": round(et0, 2) if et0 is not None else None,
+            "rain_mm": round(rain, 1) if rain is not None else None,
+            "rain_probability_pct": row.get("precipitation_probability_max"),
+            "kc": kc_ini,
+            "kc_basis": f"FAO-56 initial Kc for just-sown {crop.lower()}" if kc_ini is not None else None,
+            "etc_mm": round(kc_ini * et0, 2) if kc_ini is not None and et0 is not None else None,
+            "effective_rain_mm": round(effective_rain(rain, et0), 1),
+        })
+    next7 = daily[:FORECAST_DAYS]
+    if next7:
+        etc_7 = sum(d["etc_mm"] for d in next7 if d["etc_mm"] is not None) if kc_ini is not None else None
+        out["daily"] = next7
+        out["water_use"] = {
+            "etc_today_mm": next7[0]["etc_mm"],
+            "etc_7day_mm": round(etc_7, 1) if etc_7 is not None else None,
+            "et0_7day_mm": round(sum(d["et0_mm"] or 0 for d in next7), 1),
+            "rain_7day_mm": round(sum(d["rain_mm"] or 0 for d in next7), 1),
+            "effective_rain_7day_mm": round(sum(d["effective_rain_mm"] for d in next7), 1),
+            "kc_today": kc_ini,
+            "kc_basis": next7[0]["kc_basis"],
+        }
+
+    first_days = (params or {}).get("first_irrigation_days")
+    if params and params.get("water_method") == "ponded":
+        headline = f"{season} sowing time: no crop visible yet. Paddy is transplanted into a puddled, flooded field."
+        reasons.append("PAU: keep about 5 cm of standing water for the first two weeks after transplanting, then re-flood 2 days after the ponded water has soaked in.")
+    elif first_days:
+        sown_after = date.fromisoformat(context.get("likely_sown_after") or context["sowing_period"]["start_date"])
+        out["first_irrigation_by_sowing_date"] = first_irrigation_schedule(first_days, sown_after, today)
+        headline = (f"{season} sowing time: no crop visible yet. If you have sown {crop.lower()}, "
+                    f"give the first irrigation {first_days[0]}-{first_days[1]} days after sowing.")
+        reasons.append(
+            f"PAU recommends the first irrigation of {crop.lower()} at crown root initiation, {first_days[0]}-{first_days[1]} days after sowing; "
+            "it is needed for root development even when the soil still holds water. Cool weather can delay it by a few days."
+        )
+    else:
+        headline = f"{season} sowing time: no crop visible yet. Tell us the crop and sowing date for an irrigation schedule."
+
+    if soil is not None and params and params.get("water_method") != "ponded":
+        net = round(available_water_mm(soil["profile"], PRE_SOWING_DEPTH_M))
+        if net >= 1:
+            out["pre_sowing"] = {
+                "depth_m": PRE_SOWING_DEPTH_M,
+                "net_mm": net,
+                **_gross(net, irrigation_method, area_m2),
+                "texture": soil.get("texture_topsoil"),
+                "source": soil.get("source"),
+            }
+            reasons.append(
+                f"Not sown yet and the topsoil is too dry to sow? A pre-sowing irrigation (rauni) of up to about {net} mm (net) refills "
+                f"the top {PRE_SOWING_DEPTH_M * 100:.0f} cm of this soil (soil map, 250 m)."
+            )
+    if crop:
+        reasons.append(f"Expected crop: {expected['basis_text']}")
+    reasons.append("Tell us the crop and sowing date for an exact schedule from the soil water balance.")
+    return {**out, "status": "sowing_period", "headline": headline, "reasons": reasons}
+
+
 _CROP_BASIS_TEXT = {
     "district_statistics": "from district statistics",
     "satellite_and_statistics": "from satellite images and district statistics",
 }
 _SOWING_BASIS_TEXT = {"satellite_estimate": "satellite estimate", "farmer": "from you"}
+
+
+def _fmt_day(value: Any) -> str:
+    """'2026-11-27' -> '27 Nov 2026' for reason text; anything unparseable is shown as given."""
+    try:
+        return date.fromisoformat(str(value)[:10]).strftime("%d %b %Y")
+    except ValueError:
+        return str(value)
 
 
 async def irrigation_advice(**kwargs: Any) -> Dict[str, Any]:
@@ -117,7 +260,7 @@ async def irrigation_advice(**kwargs: Any) -> Dict[str, Any]:
     crop_specific = str((result.get("water_use") or {}).get("kc_basis") or "").startswith("FAO-56 Kc") or result.get("status") == "paddy_ponding"
     if crop and crop_specific and basis != "farmer_confirmed":
         sowing = stage.get("sowing_date")
-        sowing_text = f" sown around {sowing} ({_SOWING_BASIS_TEXT.get(stage.get('sowing_date_basis'), 'estimated')})" if sowing else ""
+        sowing_text = f" sown around {_fmt_day(sowing)} ({_SOWING_BASIS_TEXT.get(stage.get('sowing_date_basis'), 'estimated')})" if sowing else ""
         result["assumption"] = (
             f"This advice assumes the crop is {crop.lower()} ({_CROP_BASIS_TEXT.get(basis, 'estimated')}){sowing_text}. "
             "If that is wrong, confirm the crop and sowing date on the Crop page."
@@ -140,6 +283,7 @@ async def _irrigation_advice(
     last_irrigation_date: Optional[str],
     irrigation_method: Optional[str],
     today: date,
+    sowing_context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     params = crop_params(crop)
     status = cycle_result.get("status")
@@ -153,13 +297,18 @@ async def _irrigation_advice(
         "irrigation_method": irrigation_method,
     }
 
+    previous_harvest = (cycle_result.get("previous") or {}).get("harvest_date")
     farmer_sowed_after_harvest = (
         crop_basis == "farmer_confirmed" and sowing is not None
-        and status == "harvested"
-        and (cycle_result.get("previous") or {}).get("harvest_date") is not None
-        and sowing > date.fromisoformat(cycle_result["previous"]["harvest_date"])
+        and status in ("harvested", "no_crop")
+        and (previous_harvest is None or sowing > date.fromisoformat(previous_harvest))
     )
     if status in ("harvested", "no_crop", "water") and not farmer_sowed_after_harvest:
+        if status != "water" and sowing_context:
+            return await _awaiting_crop_advice(
+                base, context=sowing_context, latitude=latitude, longitude=longitude, area_m2=area_m2,
+                soil=soil, irrigation_method=irrigation_method, today=today,
+            )
         return {**base, "status": "no_crop", "headline": "No crop on the field, so no crop irrigation is needed now.",
                 "reasons": [cycle_result.get("status_text", "")]}
 
@@ -269,6 +418,19 @@ async def _irrigation_advice(
         f"(day {first_window[0]}-{first_window[1]}); it is needed for root development even when the soil still holds water."
         if first_window else None
     )
+    first_irrigation: Optional[Dict[str, Any]] = None
+    first_done = last_irr is not None and last_irr >= sowing + timedelta(days=first_window[0] - 7) if first_window else False
+    if first_window and adjusted_today is not None and adjusted_today <= first_window[1] + 10 and not first_done:
+        # calendar dates of crown root initiation: stage days run at this season's temperature-adjusted pace
+        due_from = sowing + timedelta(days=round(first_window[0] / ratio))
+        due_to = sowing + timedelta(days=round(first_window[1] / ratio))
+        first_irrigation = {
+            "from": due_from.isoformat(),
+            "to": due_to.isoformat(),
+            "state": "upcoming" if adjusted_today < first_window[0] - 3 else "due_now",
+            "stage": "Crown root initiation (CRI)",
+        }
+        base["first_irrigation"] = first_irrigation
 
     if not last_irr or (today - last_irr).days > MAX_BALANCE_DAYS:
         if last_irr:
@@ -284,8 +446,13 @@ async def _irrigation_advice(
             )
         headline = (f"Estimated crop water use: {etc_today:.1f} mm today, {etc_7:.0f} mm over the next 7 days."
                     if etc_today is not None and etc_7 is not None else "Crop water use could not be estimated.")
-        if first_window and adjusted_today is not None and first_window[0] - 3 <= adjusted_today <= first_window[1] + 10:
+        if first_irrigation and first_irrigation["state"] == "due_now":
             headline = f"If not yet done, give the first irrigation now (crown root initiation, day {first_window[0]}-{first_window[1]} after sowing)."
+            reasons.insert(0, first_irrigation_note)
+        elif first_irrigation:
+            due_from, due_to = date.fromisoformat(first_irrigation["from"]), date.fromisoformat(first_irrigation["to"])
+            headline = (f"First irrigation due {due_from.strftime('%d %b')} to {due_to.strftime('%d %b')} "
+                        f"(crown root initiation, day {first_window[0]}-{first_window[1]} after sowing).")
             reasons.insert(0, first_irrigation_note)
         return {**base, "status": "water_use_only", "inputs_missing": missing, "headline": headline, "reasons": reasons}
 

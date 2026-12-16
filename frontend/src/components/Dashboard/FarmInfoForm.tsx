@@ -44,11 +44,12 @@ const FarmInfoForm: React.FC<FarmInfoFormProps> = ({ section, suggestedCrop, sug
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setCrop(field.confirmed_crop || "");
+    // Start from the suggestion when nothing is confirmed yet, so confirming takes one date and one tap
+    setCrop(field.confirmed_crop || (suggestedCrop && CONFIRMABLE_CROPS.includes(suggestedCrop) ? suggestedCrop : ""));
     setSowing(field.sowing_date || "");
     setMethod(field.irrigation_method || "");
     setLastIrrigation(field.last_irrigation_date || "");
-  }, [field.confirmed_crop, field.sowing_date, field.irrigation_method, field.last_irrigation_date]);
+  }, [field.confirmed_crop, field.sowing_date, field.irrigation_method, field.last_irrigation_date, suggestedCrop]);
 
   if (!field.field_id) return null;
 

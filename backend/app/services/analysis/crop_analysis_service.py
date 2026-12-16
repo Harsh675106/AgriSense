@@ -100,16 +100,21 @@ def _crop_prediction(state: Dict[str, Any]) -> Dict[str, Any]:
             "water": "The field is covered by water.",
             "continuous_canopy": "Long-duration green cover; the crop type could not be determined from the images.",
         }.get(status, "The crop could not be determined.")
+        awaiting = state.get("awaiting") or {}
+        if awaiting.get("in_sowing_period"):
+            no_crop_text = f"{awaiting['headline']} {awaiting.get('visibility_text', '')}".strip()
         result = {
             "label": None,
             "status": "no_crop" if status in ("harvested", "no_crop", "water") else "not_determinable",
             "probability": None,
             "basis": None,
-            "basis_text": no_crop_text + (" If you have just sown a crop, tell us the crop and sowing date." if status == "harvested" else ""),
+            "basis_text": no_crop_text + (" If you have just sown a crop, tell us the crop and sowing date." if status in ("harvested", "no_crop") else ""),
             "needs_confirmation": status not in ("water",),
         }
+        if awaiting.get("expected_crop"):
+            result["expected"] = awaiting["expected_crop"]
     result["evidence"] = (detected or {}).get("evidence", [])
-    result["season"] = (detected or {}).get("season") or (cycles.get("current") or {}).get("season")
+    result["season"] = (detected or {}).get("season") or (cycles.get("current") or {}).get("season") or (state.get("awaiting") or {}).get("season")
     result["season_basis"] = (detected or {}).get("season_basis")
     result["district"] = state["district"]
     result["confirmation"] = confirmation
@@ -210,6 +215,7 @@ class CropAnalysisService:
                 "cycle_count": len(cycles.get("cycles", [])),
                 "timeline": _cycle_timeline(cycles, crop_prediction if current else None, state["previous_crop"]),
                 "days_since_harvest": cycles.get("days_since_harvest"),
+                "awaiting": state.get("awaiting"),
             },
             "growthStage": {**stage, "season": stage_season},
             "indices": {**{k: latest.get(k) for k in INDEX_KEYS}, "date": latest["date"]},

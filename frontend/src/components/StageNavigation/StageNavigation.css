@@ -164,6 +164,14 @@
   background: var(--brand-bright);
 }
 
+/* Same soft vertical stripes as the landing page (Landing.css .lp), behind every analysis stage:
+   Area, Crop and Water. Set on the scroll area, so the stripes stay put while the cards scroll over them. */
+.main-content-scroll:has(.stage-page-wrapper) {
+  background:
+    radial-gradient(ellipse 62% 48% at 50% 26%, rgba(252, 254, 252, 0.96) 25%, rgba(252, 254, 252, 0) 78%),
+    repeating-linear-gradient(90deg, #fafcfa 0 72px, #f1f8f3 72px 144px);
+}
+
 /* Page enter transitions (kept short and subtle) */
 .stage-page-wrapper { display: flex; flex-direction: column; gap: 20px; }
 

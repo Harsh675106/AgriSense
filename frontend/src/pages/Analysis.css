@@ -386,3 +386,14 @@
 /* Map legend share bar */
 .result-map-legend .seg-bar-wrap { width: 100%; }
 .seg-bar-part { box-shadow: inset 0 0 0 1px rgba(5, 31, 32, 0.08); }
+
+/* Sowing time (no crop visible yet): form + pre-sowing tile side by side */
+.sowing-actions { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.sowing-actions .farm-info-form, .sowing-actions .farm-info-summary { margin: 0; }
+.sowing-actions .rec-tile--wide { grid-column: auto; }
+.irrigation-panel--plan { gap: 10px; }
+.empty-visual--compact { padding: 12px 14px; }
+.empty-visual--compact strong { font-size: 15px; }
+@media (max-width: 860px) {
+  .sowing-actions { grid-template-columns: 1fr; }
+}

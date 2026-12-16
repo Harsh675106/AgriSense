@@ -39,6 +39,7 @@ import {
   LevelScale,
   Meter,
   SoilWaterGauge,
+  SowingWindowPlan,
   StatTile,
   WhyDetails,
 } from "../../components/Analysis/Visuals";
@@ -66,6 +67,7 @@ import {
   fmtDate,
   fmtDateTime,
   fmtNum,
+  fmtProb,
 } from "../../utils/analysisMappers";
 import { STRESS_LEVEL_COLORS, STRESS_LEVELS } from "../../utils/mapClasses";
 import "../Dashboard.css";
@@ -83,6 +85,7 @@ const STATUS_VIEW: Record<string, { label: string; tone: Tone }> = {
   not_needed: { label: "Not needed this week", tone: "success" },
   water_use_only: { label: "Water use only", tone: "info" },
   paddy_ponding: { label: "Paddy water management", tone: "info" },
+  sowing_period: { label: "Sowing time", tone: "info" },
   no_crop: { label: "No crop", tone: "neutral" },
   not_available: { label: "Not available", tone: "neutral" },
 };
@@ -133,8 +136,19 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
   const daily: any[] = irrigation.daily || [];
   const next7 = daily.filter((d) => d.forecast).slice(0, 7);
   const missing: string[] = irrigation.inputs_missing || [];
-  const needsCrop = missing.some((m) => m.includes("crop"));
-  const view = STATUS_VIEW[irrigation.status] || { label: irrigation.status, tone: "neutral" as Tone };
+  const sowingTime = irrigation.status === "sowing_period";
+  const needsCrop = missing.some((m) => m.includes("crop")) && !sowingTime;
+  const plan: any[] = irrigation.first_irrigation_by_sowing_date || [];
+  const firstIrr = irrigation.first_irrigation;
+  // Without the last irrigation date the advice is "water use only", unless the young crop's first irrigation is the news
+  const view =
+    firstIrr && irrigation.status === "water_use_only"
+      ? firstIrr.state === "due_now"
+        ? { label: "First irrigation due", tone: "warning" as Tone }
+        : { label: "First irrigation coming", tone: "info" as Tone }
+      : STATUS_VIEW[irrigation.status] || { label: irrigation.status, tone: "neutral" as Tone };
+  const preSowing = irrigation.pre_sowing;
+  const todayIso = next7[0]?.date || new Date().toISOString().slice(0, 10);
   const balanceRows = balance
     ? daily
         .filter((d) => typeof d.depletion_mm === "number" && typeof d.taw_mm === "number")
@@ -170,7 +184,9 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
         <div className="irrigation-head-chips">
           {irrigation.crop && (
             <Chip tone={irrigation.crop_basis === "farmer_confirmed" ? "info" : "warning"} icon={<Sprout size={12} />}>
-              {cropDisplayName(irrigation.crop)} · {CROP_BASIS_LABELS[irrigation.crop_basis] || irrigation.crop_basis || "basis unknown"}
+              {sowingTime ? "Expected: " : ""}{cropDisplayName(irrigation.crop)}
+              {sowingTime && typeof irrigation.crop_probability === "number" ? ` ${fmtProb(irrigation.crop_probability)}` : ""}
+              {" · "}{CROP_BASIS_LABELS[irrigation.crop_basis] || irrigation.crop_basis || "basis unknown"}
             </Chip>
           )}
           {irrigation.irrigation_method && <Chip tone="neutral">{irrigation.irrigation_method}</Chip>}
@@ -223,6 +239,56 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
               <small>Enter your method below for one number.</small>
             </div>
           ) : null}
+        </div>
+      )}
+
+      {firstIrr && !rec && (
+        <div className="rec-tiles">
+          <div className={`rec-tile${firstIrr.state === "due_now" ? " rec-tile--accent" : ""}`}>
+            <span><CalendarDays size={14} /> First irrigation</span>
+            <strong>{firstIrr.state === "due_now" ? "Due now" : `From ${fmtDate(firstIrr.from)}`}</strong>
+            <small>{fmtDate(firstIrr.from)} – {fmtDate(firstIrr.to)} · crown root initiation</small>
+          </div>
+        </div>
+      )}
+
+      {plan.length > 0 && (
+        <div className="irrigation-panel irrigation-panel--plan">
+          <div className="card-head">
+            <span className="mini-heading"><CalendarDays size={13} /> If you have sown {cropDisplayName(irrigation.crop).toLowerCase()}: first irrigation by sowing date</span>
+            {plan.some((r) => r.state === "due_now") && <Chip tone="warning">Some sowing dates: due now</Chip>}
+          </div>
+          <SowingWindowPlan rows={plan} today={todayIso} />
+          <p className="viz-caption">Crown root initiation, 18–25 days after sowing (PAU). Find your sowing week; cool weather can delay it by a few days.</p>
+        </div>
+      )}
+
+      {sowingTime && (
+        <div className="sowing-actions">
+          <FarmInfoForm
+            section="crop"
+            suggestedCrop={irrigation.crop}
+            initiallyOpen
+            title="Already sown? Tell us the crop and date for an exact schedule"
+          />
+          {preSowing && (
+            <div className="rec-tile rec-tile--wide">
+              <span><Waves size={14} /> Not sown yet? Pre-sowing irrigation (rauni)</span>
+              <strong>up to {preSowing.net_mm} mm net</strong>
+              {preSowing.gross_mm != null ? (
+                <small>
+                  {preSowing.gross_mm} mm by {String(preSowing.method || "").toLowerCase()}
+                  {preSowing.litres != null ? ` · ≈ ${Math.round(preSowing.litres).toLocaleString("en-IN")} litres` : ""}
+                </small>
+              ) : preSowing.by_method?.length ? (
+                <CompareBars
+                  label="Pre-sowing irrigation to apply by method"
+                  rows={preSowing.by_method.map((m: any) => ({ label: m.method, value: m.gross_mm, display: `${m.gross_mm} mm`, color: SERIES.blue }))}
+                />
+              ) : null}
+              <small>Only if the topsoil is too dry to sow · refills the top {Math.round(preSowing.depth_m * 100)} cm of this {String(preSowing.texture || "soil").toLowerCase()}</small>
+            </div>
+          )}
         </div>
       )}
 
@@ -285,7 +351,7 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
             </div>
             <ChartLegend
               items={[
-                { label: "Crop water use (mm)", color: SERIES.green, kind: "bar" },
+                { label: sowingTime ? "Just-sown crop water use (mm)" : "Crop water use (mm)", color: SERIES.green, kind: "bar" },
                 { label: "Rain forecast (mm)", color: SERIES.blue, kind: "bar" },
               ]}
             />
@@ -311,7 +377,7 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
         )}
       </div>
 
-      {irrigation.status !== "no_crop" && (
+      {irrigation.status !== "no_crop" && !sowingTime && (
         <FarmInfoForm section="irrigation" initiallyOpen={missing.includes("last irrigation date") && !needsCrop} />
       )}
 
@@ -397,8 +463,11 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
     const rec = irrigation.recommendation;
     if (irrigation.status === "irrigate_soon" && rec) return `In ${rec.in_days} day${rec.in_days === 1 ? "" : "s"}`;
     if (irrigation.status === "not_needed") return "Not needed";
+    if (irrigation.first_irrigation && !rec) return irrigation.first_irrigation.state === "due_now" ? "First irrigation now" : "First irrigation soon";
     return irrView?.label || DASH;
   })();
+  const cropTooYoung = result?.cycleStatus === "emerging";
+  const sowingTime = irrigation?.status === "sowing_period";
 
   return (
     <div className="moisture-stress-section">
@@ -434,7 +503,7 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
             applicable ? (
               confidence ? <Chip tone={confidence === "Low" ? "warning" : "success"}>Confidence {confidence}</Chip> : null
             ) : (
-              <span>No crop canopy to assess</span>
+              <span>{cropTooYoung ? "Crop too young to read from space" : sowingTime ? "Starts once the crop shows" : "No crop canopy to assess"}</span>
             )
           }
         >
@@ -444,11 +513,15 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
         <StatTile
           label="Irrigation"
           icon={<Droplets size={16} />}
-          tone={irrView?.tone || "neutral"}
+          tone={irrigation?.first_irrigation?.state === "due_now" && !irrigation?.recommendation ? "warning" : irrView?.tone || "neutral"}
           value={irrValue}
           sub={
             irrigation?.recommendation?.date ? (
               <span>{fmtDate(irrigation.recommendation.date)}{irrigation.recommendation.net_mm != null ? ` · ${irrigation.recommendation.net_mm} mm net` : ""}</span>
+            ) : irrigation?.first_irrigation ? (
+              <span>{fmtDate(irrigation.first_irrigation.from)} – {fmtDate(irrigation.first_irrigation.to)} · crown root initiation</span>
+            ) : sowingTime ? (
+              <span>If sown: first irrigation 18–25 days after sowing</span>
             ) : irrigation?.inputs_missing?.some((m: string) => m.includes("crop")) ? (
               <span>Confirm the crop and sowing date for a schedule</span>
             ) : irrigation?.inputs_missing?.includes("last irrigation date") ? (
@@ -469,6 +542,8 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
               <span>Refill point at {Math.round(balance.taw_mm - balance.raw_mm)} mm left</span>
             ) : irrigation?.status === "no_crop" ? (
               <span>No crop</span>
+            ) : sowingTime ? (
+              <span>Needs your sowing date</span>
             ) : irrigation?.inputs_missing?.some((m: string) => m.includes("crop")) ? (
               <span>Needs the crop, sowing and last irrigation dates</span>
             ) : (
@@ -502,7 +577,7 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
         <div className="empty-visual empty-visual--banner">
           <Sprout size={24} />
           <div>
-            <strong>Water stress applies only while a crop is growing</strong>
+            <strong>{cropTooYoung ? "New crop coming up" : sowingTime ? "Sowing time: no crop visible yet" : "Water stress applies only while a crop is growing"}</strong>
             <span>{result?.status_text || "Bare or harvested fields are not reported as stressed."}</span>
           </div>
         </div>

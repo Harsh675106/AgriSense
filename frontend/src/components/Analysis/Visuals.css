@@ -89,6 +89,8 @@
   white-space: nowrap;
 }
 .viz-chip svg { flex-shrink: 0; }
+/* Narrow KPI tiles (two per row on phones): long chips wrap instead of spilling out of the tile */
+.kpi-tile .viz-chip { max-width: 100%; white-space: normal; }
 .viz-chip--brand,
 .viz-chip--success { background: var(--brand-50); border-color: var(--brand-200); color: #163832; }
 .viz-chip--info { background: var(--info-bg); border-color: #bfdbfe; color: #1e40af; }
@@ -433,6 +435,60 @@
 .viz-table-scroll { max-height: 260px; overflow: auto; padding: 0; background: var(--surface); border: 1px solid var(--border); }
 .viz-table-scroll .analysis-table th { position: sticky; top: 0; background: var(--surface-2); }
 
+/* ---------------------------------------------------------------- first irrigation by sowing date */
+.sow-plan { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 2px; }
+.sow-plan-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 128px) minmax(0, 1fr) minmax(150px, auto);
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+}
+.sow-plan-label { color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.sow-plan-track {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--viz-blue-track);
+}
+.sow-plan-track--axis { height: 16px; background: none; font-size: 11px; color: var(--text-3); }
+.sow-plan-track--axis span { position: absolute; top: 0; white-space: nowrap; }
+.sow-plan-axis-today { transform: translateX(-50%); color: var(--text-2); font-weight: 700; }
+.sow-plan-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 7px;
+  background: var(--viz-blue);
+  transform-origin: left center;
+  animation: viz-grow 0.6s ease-out both;
+}
+.sow-plan-row.is-upcoming .sow-plan-bar { background: #93b4f5; }
+.sow-plan-row.is-passed .sow-plan-bar { background: #9ca3af; }
+.sow-plan-today {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-2);
+  border-radius: 1px;
+  z-index: 1;
+}
+.sow-plan-when { display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.sow-plan-when strong { color: var(--text); font-weight: 700; }
+.sow-plan-row--axis .sow-plan-when,
+.sow-plan-row--axis .sow-plan-label { visibility: hidden; }
+
+@media (max-width: 640px) {
+  .sow-plan-row { grid-template-columns: 1fr auto; row-gap: 4px; column-gap: 8px; }
+  .sow-plan-track { grid-column: 1 / -1; grid-row: 2; }
+  .sow-plan-row--axis { grid-template-columns: 1fr; }
+  .sow-plan-row--axis .sow-plan-label,
+  .sow-plan-row--axis .sow-plan-when { display: none; }
+  .sow-plan-row--axis .sow-plan-track { grid-row: 1; }
+}
+
 /* ---------------------------------------------------------------- motion */
 @keyframes viz-grow { from { transform: scaleX(0); } }
 @keyframes viz-rise { from { opacity: 0; transform: translateY(6px); } }
@@ -442,6 +498,7 @@
   .viz-meter-fill,
   .prob-fill,
   .compare-fill,
+  .sow-plan-bar,
   .soil-gauge-fill { animation: none; }
   .kpi-tile,
   .stage-seg,

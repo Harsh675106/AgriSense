@@ -82,6 +82,7 @@ const NO_CROP_TITLES: Record<string, string> = {
 };
 
 const CYCLE_STATUS: Record<string, { label: string; tone: Tone }> = {
+  emerging: { label: "New crop emerging", tone: "success" },
   growing: { label: "Growing", tone: "success" },
   peak: { label: "At peak canopy", tone: "success" },
   past_peak: { label: "Past peak", tone: "brand" },
@@ -109,6 +110,7 @@ const SOWING_SHORT: Record<string, string> = {
 const CYCLE_PHASES = ["Emerge", "Grow", "Peak", "Ripen", "Harvest"];
 const phaseIndex = (status?: string, ageDays?: number | null) => {
   switch (status) {
+    case "emerging": return 0;
     case "growing": return typeof ageDays === "number" && ageDays <= 30 ? 0 : 1;
     case "peak": return 2;
     case "past_peak":
@@ -187,8 +189,15 @@ const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedA
   const isPaddy = (crop.label || stage.crop) === "Paddy";
   const sowWord = isPaddy ? "Transplanting" : "Sowing";
   const satelliteSowing = stage.sowing_date_basis === "satellite_estimate" ? stage.sowing_date : current?.greenup_start_date;
-  const cropTitle = crop.label ? cropDisplayName(crop.label) : NO_CROP_TITLES[cycle.status] || "Not determined";
-  const cycleStatus = CYCLE_STATUS[cycle.status] || { label: cycle.status ? String(cycle.status) : DASH, tone: "neutral" as Tone };
+  const awaiting = cycle.awaiting || null;
+  const sowingTime = Boolean(awaiting?.in_sowing_period) && !crop.label;
+  // In sowing time the new crop is not visible yet, so no phase of the harvested last cycle is current
+  const phaseAt = sowingTime ? -1 : phaseIndex(cycle.status, current?.age_days);
+  const expected = !crop.label ? crop.expected || awaiting?.expected_crop || null : null;
+  const cropTitle = crop.label ? cropDisplayName(crop.label) : sowingTime ? "Not visible yet" : NO_CROP_TITLES[cycle.status] || "Not determined";
+  const cycleStatus = sowingTime
+    ? { label: `${awaiting.season} sowing time`, tone: "info" as Tone }
+    : CYCLE_STATUS[cycle.status] || { label: cycle.status ? String(cycle.status) : DASH, tone: "neutral" as Tone };
   const confirmed = crop.basis === "farmer_confirmed";
   const schedule = stage.schedule || null;
   const stageDay: number | null = typeof stage.adjusted_days === "number" ? stage.adjusted_days : typeof stage.days_since_sowing === "number" ? stage.days_since_sowing : null;
@@ -241,6 +250,12 @@ const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedA
         ...(crop.alternatives || []).map((a: any) => ({ label: cropDisplayName(a.label), value: a.probability })),
       ]
     : [];
+  const expectedItems = expected && typeof expected.probability === "number"
+    ? [
+        { label: cropDisplayName(expected.label), value: expected.probability },
+        ...(expected.alternatives || []).map((a: any) => ({ label: cropDisplayName(a.label), value: a.probability })),
+      ]
+    : [];
   const satEstimate = current?.crop?.label ? current.crop : null;
   const probabilityCaption =
     crop.basis === "district_statistics"
@@ -287,6 +302,8 @@ const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedA
               <Chip tone={BASIS_TONE[crop.basis] || "neutral"} icon={confirmed ? <CheckCircle2 size={12} /> : undefined}>
                 {CROP_BASIS_LABELS[crop.basis] || crop.basis}
               </Chip>
+            ) : expected ? (
+              <Chip tone="warning">Expected: {cropDisplayName(expected.label)} · district statistics</Chip>
             ) : (
               <span>{cycle.status === "harvested" ? "Last crop harvested" : "Nothing to identify"}</span>
             )
@@ -296,6 +313,12 @@ const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedA
             <div className="kpi-meter">
               <Meter value={crop.probability} label="Crop probability" />
               <span>{fmtProb(crop.probability)} likely</span>
+            </div>
+          )}
+          {!crop.label && expected && typeof expected.probability === "number" && (
+            <div className="kpi-meter">
+              <Meter value={expected.probability} label="Expected crop share of the district" />
+              <span>{cropDisplayName(expected.label)} on {fmtProb(expected.probability)} of district area</span>
             </div>
           )}
         </StatTile>
@@ -333,7 +356,7 @@ const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedA
                 <span>Green-up {fmtDate(current.greenup_start_date)}</span>
               </>
             ) : cycle.previous?.harvest_date ? (
-              <span>Harvested around {fmtDate(cycle.previous.harvest_date)}</span>
+              <span>Last crop harvested around {fmtDate(cycle.previous.harvest_date)}</span>
             ) : (
               <span>{cycle.status_text || DASH}</span>
             )
@@ -375,6 +398,21 @@ const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedA
             </div>
           ) : probabilityItems.length ? (
             <ProbabilityList items={probabilityItems} caption={probabilityCaption} />
+          ) : expectedItems.length ? (
+            <>
+              <div className="empty-visual empty-visual--compact">
+                <Sprout size={20} />
+                <div>
+                  <strong>{sowingTime ? `${awaiting.season} sowing time: no crop visible yet` : "No crop on the field now"}</strong>
+                  <span>{sowingTime ? awaiting.visibility_text || "A new crop shows from space about 2-3 weeks after sowing." : awaiting?.headline}</span>
+                </div>
+              </div>
+              <span className="mini-heading">Expected {expected.season ? `${expected.season} ` : ""}crop in {crop.district || "this district"}</span>
+              <ProbabilityList
+                items={expectedItems}
+                caption={`Share of ${crop.district || "the district"}'s ${expected.season || ""} crop area (official statistics). Not yet seen on your field.`}
+              />
+            </>
           ) : (
             <div className="empty-visual">
               <Sprout size={22} />
@@ -406,9 +444,10 @@ const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedA
 
           <FarmInfoForm
             section="crop"
-            suggestedCrop={!confirmed ? crop.label : null}
+            suggestedCrop={!confirmed ? crop.label || expected?.label : null}
             suggestedSowingDate={satelliteSowing}
             initiallyOpen={Boolean(crop.needs_confirmation) && !selectedFieldData?.confirmed_crop}
+            title={sowingTime ? "Already sown? Tell us the crop and date" : undefined}
           />
 
           {(crop.basis_text && crop.label) || crop.notes?.length || crop.confirmation?.note || crop.season_basis ? (
@@ -433,12 +472,12 @@ const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedA
 
           {schedule ? (
             <StageTimeline schedule={schedule} day={stageDay} dayLabel={stage.days_since_sowing} startLabel={sowWord} />
-          ) : phaseIndex(cycle.status, current?.age_days) >= 0 ? (
+          ) : sowingTime || phaseAt >= 0 ? (
             <Milestones
-              items={CYCLE_PHASES.map((name, i) => {
-                const at = phaseIndex(cycle.status, current?.age_days);
-                return { label: name, state: i < at ? "done" : i === at ? "current" : "upcoming" };
-              })}
+              items={CYCLE_PHASES.map((name, i) => ({
+                label: name,
+                state: i < phaseAt ? "done" : i === phaseAt ? "current" : "upcoming",
+              }))}
             />
           ) : null}
 
@@ -450,8 +489,12 @@ const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedA
             </div>
             <div>
               <span>Next stage</span>
-              <strong>{stage.next_stage?.name || DASH}</strong>
-              {typeof stage.next_stage?.in_days === "number" && <small>in about {stage.next_stage.in_days} days</small>}
+              <strong>{stage.next_stage?.name || (sowingTime ? "Emergence" : DASH)}</strong>
+              {typeof stage.next_stage?.in_days === "number" ? (
+                <small>in about {stage.next_stage.in_days} days</small>
+              ) : (
+                sowingTime && <small>2-3 weeks after sowing</small>
+              )}
             </div>
           </div>
 

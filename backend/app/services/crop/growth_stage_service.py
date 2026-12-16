@@ -20,6 +20,7 @@ from app.services.open_meteo_client import WeatherDataError
 logger = logging.getLogger("agrisense.growth_stage")
 
 CYCLE_STAGE_TEXT = {
+    "emerging": "Emergence / early growth",
     "growing": "Vegetative growth",
     "peak": "Peak canopy",
     "declining": "Senescence / ripening",

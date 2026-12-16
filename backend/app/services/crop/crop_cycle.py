@@ -6,12 +6,17 @@ the whole analysis window as one crop mixes them up, so the series is split into
 1. Smoothing: 3-point running median (removes single noisy dates), then a Gaussian-weighted
    local linear fit (sigma 8 days), which works with irregular image dates.
 2. A crop cycle is a run of dates with smoothed NDVI >= 0.30 whose peak reaches at least 0.40.
-   Dates below 0.30 are bare soil, stubble, water or a just-sown field.
+   Dates below 0.30 are bare soil, stubble, water or a just-sown field. The latest run may stay
+   below 0.40 when it is still rising and has risen at least 0.12 above the bare soil before it
+   (a young crop).
 3. For each cycle: start of green-up (last low date before the rise, an estimate of the sowing
    or transplanting date, typically within about 10 days), emergence (where NDVI crosses 0.30),
    peak, and harvest (where NDVI falls back below 0.30).
-4. The current cycle is the one still green on the latest image. If the latest images are low,
-   the field is harvested or fallow.
+4. The current cycle is the one still green on the latest image.
+5. A new crop shows from space before it reaches NDVI 0.30: after a bare period, green cover that
+   rises clearly above the bare-soil level (status "emerging") is the start of a new cycle. In a
+   sample of 66 Punjab farm plots on 16 Dec 2026, 12 of 26 plots reported "harvested" were wheat
+   coming up this way. Otherwise the field is harvested or fallow.
 """
 from __future__ import annotations
 
@@ -30,6 +35,15 @@ CONTINUOUS_CANOPY_DAYS = 200
 # No Punjab field crop reaches peak canopy this soon after green-up (summer moong, the fastest, takes ~40 days);
 # a pause in the rise before then is establishment, not the peak.
 MIN_PEAK_AGE_DAYS = 35
+# A latest run still below MIN_PEAK_NDVI is a young crop when it is at its highest and this far above the bare soil before it.
+YOUNG_RUN_RISE = 0.12
+# Emerging crop (below NDVI 0.30): smoothed NDVI this far above the bare-soil floor of the recent bare period, at least
+# EMERGING_MIN_NDVI, and either the last two images this far above the floor or the last one EMERGING_STRONG_RISE above it.
+EMERGING_LOOKBACK_DAYS = 75
+EMERGING_RISE = 0.08
+EMERGING_MIN_NDVI = 0.20
+EMERGING_POINT_RISE = 0.06
+EMERGING_STRONG_RISE = 0.12
 
 
 def _d(value: str) -> date:
@@ -70,7 +84,16 @@ def _interp_crossing(d0: str, v0: float, d1: str, v1: float, level: float) -> tu
     return (_d(d0) + timedelta(days=round(gap * frac))).isoformat(), max(1, gap // 2)
 
 
-def _green_runs(smoothed: List[float]) -> List[tuple[int, int]]:
+def _young_final_run(smoothed: List[float], filtered: List[float], run: tuple[int, int]) -> bool:
+    """The latest run, still rising, clearly above the bare soil just before it: a young crop below NDVI 0.40."""
+    start, end = run
+    if end != len(smoothed) - 1 or start == 0:
+        return False
+    floor = min(filtered[max(0, start - 8):start])
+    return smoothed[end] >= max(smoothed[start:end + 1]) - 0.02 and smoothed[end] - floor >= YOUNG_RUN_RISE
+
+
+def _green_runs(smoothed: List[float], filtered: Optional[List[float]] = None) -> List[tuple[int, int]]:
     runs, start = [], None
     for i, v in enumerate(smoothed):
         if v >= CROP_NDVI and start is None:
@@ -87,7 +110,60 @@ def _green_runs(smoothed: List[float]) -> List[tuple[int, int]]:
             merged[-1] = (merged[-1][0], run[1])
         else:
             merged.append(run)
-    return [r for r in merged if max(smoothed[r[0]:r[1] + 1]) >= MIN_PEAK_NDVI]
+    return [
+        r for r in merged
+        if max(smoothed[r[0]:r[1] + 1]) >= MIN_PEAK_NDVI or (filtered is not None and _young_final_run(smoothed, filtered, r))
+    ]
+
+
+def _recent_slope(dates: List[str], smoothed: List[float], first_index: int) -> float:
+    """NDVI change per day over the last 20 days (smoothed), from first_index on."""
+    n = len(dates)
+    recent = [(i, smoothed[i]) for i in range(first_index, n) if (_d(dates[-1]) - _d(dates[i])).days <= 20]
+    if len(recent) < 2:
+        return 0.0
+    x = np.array([(_d(dates[i]) - _d(dates[-1])).days for i, _ in recent], dtype=float)
+    return float(np.polyfit(x, np.array([v for _, v in recent]), 1)[0])
+
+
+def _emerging_cycle(dates: List[str], ndvi: List[float], smoothed: List[float], filtered: List[float], first_index: int) -> Optional[Dict[str, Any]]:
+    """A new crop coming up after a bare period, before its green cover reaches NDVI 0.30."""
+    n = len(dates)
+    cutoff = _d(dates[-1]) - timedelta(days=EMERGING_LOOKBACK_DAYS)
+    lo = max(first_index, next(i for i in range(n) if _d(dates[i]) >= cutoff))
+    if n - lo < 3:
+        return None
+    floor_idx = min(range(lo, n - 1), key=lambda i: filtered[i])
+    floor = filtered[floor_idx]
+    s_last, r_last = smoothed[-1], ndvi[-1]
+    if s_last < max(EMERGING_MIN_NDVI, floor + EMERGING_RISE) or r_last < floor + EMERGING_POINT_RISE:
+        return None
+    greenup_idx = max(i for i in range(floor_idx, n - 1) if filtered[i] <= floor + 0.05)
+    slope = _recent_slope(dates, smoothed, greenup_idx)
+    two_up = n - floor_idx >= 3 and ndvi[-2] >= floor + EMERGING_POINT_RISE and slope > 0.001
+    if not (two_up or r_last >= floor + EMERGING_STRONG_RISE):
+        return None
+    greenup = dates[greenup_idx]
+    season, basis = season_for(greenup, None)
+    return {
+        "start_index": greenup_idx,
+        "end_index": n - 1,
+        "first_green_date": dates[min(n - 1, greenup_idx + 1)],
+        "last_green_date": dates[-1],
+        "emergence_date": None,
+        "greenup_start_date": greenup,
+        "bare_before": {"from": dates[lo], "to": greenup, "min_ndvi": round(floor, 3)},
+        "peak_date": dates[-1],
+        "peak_ndvi": round(s_last, 3),
+        "max_observed_ndvi": round(max(ndvi[greenup_idx:]), 3),
+        "harvest_date": None,
+        "ongoing": True,
+        "emerging": True,
+        "season": season,
+        "season_basis": basis.replace("crop emerged on", "new crop began greening around"),
+        "age_days": (_d(dates[-1]) - _d(greenup)).days,
+        "recent_slope_per_day": round(slope, 4),
+    }
 
 
 def season_for(emergence: Optional[str], peak: Optional[str]) -> tuple[Optional[str], str]:
@@ -123,7 +199,7 @@ def detect_cycles(observations: List[Dict[str, Any]]) -> Dict[str, Any]:
     n = len(obs)
 
     cycles: List[Dict[str, Any]] = []
-    for start, end in _green_runs(smoothed):
+    for start, end in _green_runs(smoothed, filtered):
         cycle: Dict[str, Any] = {
             "start_index": start,
             "end_index": end,
@@ -179,6 +255,27 @@ def detect_cycles(observations: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
     window_days = (_d(dates[-1]) - _d(dates[0])).days
+
+    # A new crop coming up after harvest or fallow, still below NDVI 0.30
+    if not cycles or not cycles[-1]["ongoing"]:
+        emerging = _emerging_cycle(dates, ndvi, smoothed, filtered, cycles[-1]["end_index"] + 1 if cycles else 0)
+        if emerging:
+            previous = cycles[-1] if cycles else None
+            cycles.append(emerging)
+            floor = emerging["bare_before"]["min_ndvi"]
+            result.update(
+                current=emerging,
+                previous=previous,
+                status="emerging",
+                status_text=(
+                    f"A new crop is coming up: green cover has risen from bare soil (NDVI {floor:.2f}) to {ndvi[-1]:.2f} "
+                    f"since about {_d(emerging['greenup_start_date']).strftime('%d %b')}. It is still too young to tell crops apart from space."
+                ),
+            )
+            if previous and previous.get("harvest_date"):
+                result["days_since_harvest"] = (_d(dates[-1]) - _d(previous["harvest_date"])).days
+            return result
+
     if not cycles:
         ndwi = [o.get("NDWI") for o in obs if o.get("NDWI") is not None]
         if ndwi and median(ndwi) > 0 and max(ndvi) < 0.25:

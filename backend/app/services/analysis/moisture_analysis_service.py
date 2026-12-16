@@ -61,6 +61,7 @@ async def compute_irrigation(field: Any, state: Dict[str, Any]) -> Dict[str, Any
         last_irrigation_date=state["last_irrigation_date"],
         irrigation_method=state["irrigation_method"],
         today=state["today"],
+        sowing_context=state.get("awaiting"),
     )
 
 
@@ -105,11 +106,20 @@ class MoistureAnalysisService:
         irrigation_task = asyncio.create_task(compute_irrigation(field, state))
         if cycles.get("status") not in CANOPY_STATUSES:
             irrigation = await irrigation_task
+            awaiting = state.get("awaiting") or {}
+            if cycles.get("status") == "emerging":
+                status_text = ("The new crop is just coming up: there is too little leaf cover yet to read water stress from space. "
+                               "The irrigation advice below follows the crop's water needs.")
+            elif awaiting.get("in_sowing_period"):
+                status_text = (f"{awaiting.get('headline', '')} Water stress is read from the crop's leaves, so it starts once the crop shows. "
+                               "See the sowing-time irrigation advice below.").strip()
+            else:
+                status_text = f"No crop canopy on the field, so crop water stress does not apply. {cycles.get('status_text', '')}".strip()
             return {
                 **base,
                 "applicable": False,
                 "status": "not_applicable",
-                "status_text": f"No crop canopy on the field, so crop water stress does not apply. {cycles.get('status_text', '')}".strip(),
+                "status_text": status_text,
                 "stressLevel": "Not applicable",
                 "stressLevelIndex": None,
                 "components": [],
@@ -117,6 +127,7 @@ class MoistureAnalysisService:
                 "stressMap": {"type": "FeatureCollection", "features": [], "image_date": latest["date"]},
                 "stressTimeSeries": [],
                 "trend": {"direction": "undetermined", "text": "No crop canopy."},
+                "awaitingCrop": state.get("awaiting"),
                 "irrigation": irrigation,
                 "dataQuality": None,
                 "processing": {"status": "not_applicable", "quality_checks": [cycles.get("status_text", "")]},

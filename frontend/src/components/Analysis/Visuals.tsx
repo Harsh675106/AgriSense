@@ -424,6 +424,78 @@ export const IndexScale: React.FC<{ value: number | null | undefined; label: str
 };
 
 /* ------------------------------------------------------------------ why / details */
+/* ------------------------------------------------------------------ first irrigation by sowing date (mini Gantt) */
+export interface SowingWindowRow {
+  sown_from: string;
+  sown_to: string;
+  first_irrigation_from: string;
+  first_irrigation_to: string;
+  state: "due_now" | "upcoming" | "passed";
+}
+
+const dayTs = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+const shortDate = (iso: string) => {
+  const d = new Date(dayTs(iso));
+  return `${d.getUTCDate()} ${d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}`;
+};
+const dateRange = (from: string, to: string) => {
+  const a = new Date(dayTs(from));
+  const b = new Date(dayTs(to));
+  return a.getUTCMonth() === b.getUTCMonth() && from !== to
+    ? `${a.getUTCDate()}–${shortDate(to)}`
+    : from === to ? shortDate(from) : `${shortDate(from)} – ${shortDate(to)}`;
+};
+const PLAN_STATE: Record<SowingWindowRow["state"], { label: string; tone: Tone }> = {
+  due_now: { label: "Due now", tone: "warning" },
+  upcoming: { label: "Upcoming", tone: "info" },
+  passed: { label: "Window passed", tone: "neutral" },
+};
+
+/** For each week of possible sowing dates, the window for the first irrigation on one date axis, with today marked. */
+export const SowingWindowPlan: React.FC<{ rows: SowingWindowRow[]; today: string; sowWord?: string }> = ({ rows, today, sowWord = "Sown" }) => {
+  if (!rows.length) return null;
+  const lo = Math.min(...rows.map((r) => dayTs(r.first_irrigation_from)), dayTs(today));
+  const hi = Math.max(...rows.map((r) => dayTs(r.first_irrigation_to)), dayTs(today));
+  const span = Math.max(1, hi - lo);
+  const pos = (iso: string) => ((dayTs(iso) - lo) / span) * 100;
+  const todayPos = pos(today);
+  return (
+    <div className="sow-plan" role="table" aria-label="First irrigation window for each sowing week">
+      <div className="sow-plan-row sow-plan-row--axis" role="row" aria-hidden="true">
+        <span className="sow-plan-label" />
+        <div className="sow-plan-track sow-plan-track--axis">
+          <span style={{ left: 0 }}>{shortDate(new Date(lo).toISOString())}</span>
+          <span className="sow-plan-axis-today" style={{ left: `${todayPos}%` }}>Today</span>
+          <span style={{ right: 0 }}>{shortDate(new Date(hi).toISOString())}</span>
+        </div>
+        <span className="sow-plan-when" />
+      </div>
+      {rows.map((r) => {
+        const st = PLAN_STATE[r.state];
+        const left = pos(r.first_irrigation_from);
+        const width = Math.max(2, pos(r.first_irrigation_to) - left);
+        return (
+          <div key={r.sown_from} className={`sow-plan-row is-${r.state}`} role="row">
+            <span className="sow-plan-label" role="rowheader">{sowWord} {dateRange(r.sown_from, r.sown_to)}</span>
+            <div className="sow-plan-track" role="cell" aria-label={`First irrigation ${dateRange(r.first_irrigation_from, r.first_irrigation_to)}`}>
+              <span className="sow-plan-today" style={{ left: `${todayPos}%` }} />
+              <span
+                className="sow-plan-bar"
+                style={{ left: `${left}%`, width: `${width}%` }}
+                title={`${sowWord} ${dateRange(r.sown_from, r.sown_to)}: first irrigation ${dateRange(r.first_irrigation_from, r.first_irrigation_to)}`}
+              />
+            </div>
+            <span className="sow-plan-when" role="cell">
+              <strong>{dateRange(r.first_irrigation_from, r.first_irrigation_to)}</strong>
+              <Chip tone={st.tone} icon={r.state === "due_now" ? <Droplet size={11} /> : undefined}>{st.label}</Chip>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 export const WhyDetails: React.FC<{ title?: string; children: React.ReactNode; defaultOpen?: boolean }> = ({ title = "How we know", children, defaultOpen }) => (
   <details className="why-details" open={defaultOpen}>
     <summary>

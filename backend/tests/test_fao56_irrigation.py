@@ -85,7 +85,7 @@ def _weather_rows(past_days, rain=None, et0=4.0):
 
 
 def _advice(monkeypatch, *, crop="Wheat", basis="farmer_confirmed", sow_days=60, last_irr_days=None,
-            rain=None, method="flood", status="growing"):
+            rain=None, method="flood", status="growing", harvest_days=None, sowing_context=None):
     async def fake_weather(lat, lon, past_days):
         return _weather_rows(past_days, rain), "test model"
 
@@ -95,9 +95,11 @@ def _advice(monkeypatch, *, crop="Wheat", basis="farmer_confirmed", sow_days=60,
              "stage": "Jointing / stem elongation", "critical_stage": False}
     return asyncio.run(irr.irrigation_advice(
         latitude=30.7, longitude=76.1, area_m2=10000, crop=crop, crop_basis=basis, stage=stage,
-        cycle_result={"status": status, "status_text": "test"}, latest_ndvi=0.7, soil=SOIL,
+        cycle_result={"status": status, "status_text": "test",
+                      "previous": {"harvest_date": (TODAY - timedelta(days=harvest_days)).isoformat()} if harvest_days is not None else None},
+        latest_ndvi=0.7, soil=SOIL,
         last_irrigation_date=(TODAY - timedelta(days=last_irr_days)).isoformat() if last_irr_days is not None else None,
-        irrigation_method=method, today=TODAY,
+        irrigation_method=method, today=TODAY, sowing_context=sowing_context,
     ))
 
 
@@ -162,8 +164,62 @@ def test_paddy_follows_ponding_rules(monkeypatch):
 
 
 def test_harvested_field_needs_no_irrigation(monkeypatch):
-    out = _advice(monkeypatch, status="harvested")
+    # the confirmed crop was sown 60 days ago and the satellite saw it harvested 10 days ago
+    out = _advice(monkeypatch, status="harvested", harvest_days=10)
     assert out["status"] == "no_crop"
+
+
+def test_crop_the_farmer_sowed_after_the_harvest_gets_advice(monkeypatch):
+    # sown 10 days ago, after the harvest 30 days ago: not visible yet, but the farmer told us
+    out = _advice(monkeypatch, status="harvested", harvest_days=30, sow_days=10)
+    assert out["status"] == "water_use_only"
+    assert out["first_irrigation"]["state"] == "upcoming"
+    assert out["first_irrigation"]["from"] == (TODAY + timedelta(days=8)).isoformat()   # day 18 after sowing
+    assert out["headline"].startswith("First irrigation due")
+
+
+def test_young_wheat_without_last_irrigation_gets_first_irrigation_dates(monkeypatch):
+    out = _advice(monkeypatch, sow_days=20, last_irr_days=None)
+    assert out["first_irrigation"]["state"] == "due_now"
+    assert out["headline"].startswith("If not yet done, give the first irrigation now")
+
+
+def test_bare_field_in_sowing_time_gets_sowing_advice_not_a_dead_end(monkeypatch):
+    ctx = {
+        "in_sowing_period": True,
+        "season": "Rabi",
+        "sowing_period": {"start_date": "2026-10-15", "end_date": "2026-12-31", "text": "Rabi sowing time"},
+        "likely_sown_after": (TODAY - timedelta(days=30)).isoformat(),
+        "visibility_text": "test",
+        "expected_crop": {"label": "Wheat", "probability": 0.977, "basis": "district_statistics",
+                          "basis_text": "97.7% of Ludhiana's Rabi crop area is wheat", "alternatives": [], "season": "Rabi"},
+        "headline": "Rabi sowing time: no crop is visible on the field yet.",
+    }
+    out = _advice(monkeypatch, crop=None, basis=None, status="harvested", harvest_days=40, sowing_context=ctx)
+    assert out["status"] == "sowing_period"
+    assert out["crop"] == "Wheat" and out["crop_basis"] == "district_statistics" and out["crop_probability"] == 0.977
+    rows = out["first_irrigation_by_sowing_date"]
+    assert rows and rows[0]["sown_from"] == ctx["likely_sown_after"]
+    assert any(r["state"] == "due_now" for r in rows) and rows[-1]["state"] == "upcoming"
+    assert out["pre_sowing"]["net_mm"] > 0 and out["pre_sowing"]["method"] == "Flood / furrow"
+    assert out["pre_sowing"]["gross_mm"] == round(out["pre_sowing"]["net_mm"] / 0.60)
+    assert out["water_use"]["kc_today"] == 0.30          # FAO-56 initial Kc for just-sown wheat
+    assert "sowing date" in out["inputs_missing"]
+    assert "If you have sown wheat" in out["headline"]
+
+
+def test_bare_field_outside_sowing_time_says_when_the_next_season_starts(monkeypatch):
+    ctx = {
+        "in_sowing_period": False,
+        "next_sowing_period": {"season": "Kharif", "start_date": "2027-04-15", "in_days": 45, "text": "Kharif sowing time"},
+        "expected_crop": {"label": "Paddy", "probability": 0.98, "basis": "district_statistics",
+                          "basis_text": "98% of the district's Kharif crop area is paddy", "alternatives": [], "season": "Kharif"},
+        "headline": "No crop on the field now. The next sowing period (Kharif) starts in about 45 days.",
+    }
+    out = _advice(monkeypatch, crop=None, basis=None, status="harvested", harvest_days=40, sowing_context=ctx)
+    assert out["status"] == "no_crop"
+    assert out["headline"] == ctx["headline"]
+    assert "Kharif sowing time" in out["reasons"]
 
 
 def test_advice_on_an_unconfirmed_crop_states_its_assumption(monkeypatch):

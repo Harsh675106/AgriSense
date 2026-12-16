@@ -17,6 +17,7 @@ from app.services.crop.crop_calendar import canonical_crop, crop_params
 from app.services.crop.crop_cycle import detect_cycles
 from app.services.crop.crop_type import CONFIRMED_PROBABILITY, classify_cycle
 from app.services.crop.growth_stage_service import detect_growth_stage
+from app.services.crop.punjab_calendar import awaiting_crop_context
 from app.services.gee.s2_cleaning import usable
 from app.services.gee.sentinel1_service import get_s1_time_series_with_metadata
 from app.services.gee.sentinel2_service import get_s2_time_series_with_metadata
@@ -152,6 +153,16 @@ async def build_field_state(field: Any, *, today: Optional[date] = None) -> Dict
     if crop and not crop_params(crop):
         stage["evidence"].append(f"No stage schedule is available for {crop}.")
 
+    # No crop visible: is the field in a sowing period (a new crop may already be sown), and what does the district grow then?
+    awaiting: Optional[Dict[str, Any]] = None
+    if cycles.get("status") in ("harvested", "no_crop"):
+        awaiting = awaiting_crop_context(today, district, clean[-1]["date"], cycles)
+        if awaiting.get("in_sowing_period") and stage.get("method") == "satellite_crop_cycle":
+            stage["stage"] = "Not visible yet (sowing time)"
+            stage["evidence"].append(awaiting["sowing_period"]["text"])
+            if awaiting.get("visibility_text"):
+                stage["evidence"].append(awaiting["visibility_text"])
+
     return {
         "today": today,
         "geometry": geometry,
@@ -172,4 +183,5 @@ async def build_field_state(field: Any, *, today: Optional[date] = None) -> Dict
         "sowing_date": sowing_date,
         "sowing_basis": sowing_basis,
         "stage": stage,
+        "awaiting": awaiting,
     }
