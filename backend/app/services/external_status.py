@@ -52,7 +52,8 @@ def format_startup_report(gee_status: dict, bhoonidhi_status: dict) -> str:
     lines.append("GOOGLE EARTH ENGINE")
     lines.append("============================================================")
     lines.append(f"Project ID: {gee_status.get('project_id')}")
-    auth = "detected" if gee_status.get("authenticated") else "missing"
+    lines.append(f"Credentials: {gee_status.get('auth_method') or 'not loaded'}")
+    auth ="detected" if gee_status.get("authenticated") else "missing"
     init = "successful" if gee_status.get("initialized") else "failed"
     conn = "successful" if not gee_status.get("error") else f"failed: {gee_status.get('error')}"
     state = "READY" if gee_status.get("initialized") and gee_status.get("authenticated") and not gee_status.get("error") else "NOT READY"

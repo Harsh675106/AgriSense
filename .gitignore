@@ -10,6 +10,9 @@
 !.env.example
 *.pem
 *.key
+# Google service-account keys (Earth Engine)
+secrets/
+*service-account*.json
 
 # ---------------------------------------------------------------
 # Node / frontend

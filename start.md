@@ -81,6 +81,17 @@ Still in the `backend` folder:
 
 A browser opens. Sign in with the Google account that **has access to your `GEE_PROJECT_ID` project**. You only do this once per computer.
 
+**On a server, use a service account instead.** A personal sign-in is tied to one computer and one Google account, so it won't work after deployment. Instead:
+1. In Google Cloud Console, open your `GEE_PROJECT_ID` project and go to **IAM & Admin → Service accounts → Create service account**.
+2. Give the service account two roles: **Earth Engine Resource Viewer** and **Service Usage Consumer**.
+3. Open the service account, go to **Keys → Add key → Create new key → JSON**, and download the file.
+4. Point the backend at the key, in one of two ways:
+   - Save it as `backend\secrets\gee-service-account.json` (git-ignored) and set `GEE_SERVICE_ACCOUNT_KEY_FILE="secrets/gee-service-account.json"` in `backend\.env`.
+   - Or paste the whole JSON as one line into the host's `GEE_SERVICE_ACCOUNT_KEY_JSON` environment variable.
+
+On Cloud Run or Compute Engine you can skip the key: attach the service account to the server and leave both settings unset.
+The backend status report shows which credentials it used (`Credentials: service account ...`).
+
 ### 5. Install the website
 
 ```powershell
@@ -152,6 +163,8 @@ They appear in the backend window, or on the crop page as "GEE authentication fa
   You're signed in with the wrong Google account. Sign in again with the right one:
   `.venv\Scripts\earthengine.exe authenticate --force`
   Or ask the project owner to give your account the **Service Usage Consumer** role in Google Cloud.
+  If the status report says `Credentials: service account ...`, give that service account the
+  **Service Usage Consumer** and **Earth Engine Resource Viewer** roles in the project instead.
 - **`Please authorize access to your Earth Engine account`**
   You haven't signed in on this computer yet. Do [step 4](#4-sign-in-to-google-earth-engine).
 - **`not registered to use Earth Engine`**
