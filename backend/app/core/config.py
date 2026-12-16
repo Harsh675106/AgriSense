@@ -1,8 +1,9 @@
 import logging
 import os
 import secrets
-from typing import List
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Annotated, Any, List
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 from pathlib import Path
@@ -17,6 +18,34 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 # the project root silently left GEE_PROJECT_ID and the Bhoonidhi login unset.
 load_dotenv(BASE_DIR / ".env")
 
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+)
+# Straight and typographic quotes that a pasted value may carry around each address
+_QUOTES = "\"'\u201c\u201d\u2018\u2019` "
+
+
+def parse_cors_origins(value: Any) -> List[str]:
+    """Allowed browser origins from CORS_ORIGINS, in any of the forms people type:
+    ["https://a.vercel.app", "http://localhost:5173"]  (JSON list, as in .env.example)
+    https://a.vercel.app,http://localhost:5173         (comma-separated)
+    https://a.vercel.app                               (one address)
+    A trailing slash is removed, because a browser's Origin header never has one and the
+    origin would silently not match. An empty value keeps the local development origins.
+    """
+    if value is None:
+        return list(DEFAULT_CORS_ORIGINS)
+    items = value if isinstance(value, (list, tuple)) else str(value).strip().strip("[]").split(",")
+    origins = []
+    for item in items:
+        origin = str(item).strip().strip(_QUOTES).rstrip("/")
+        if origin and origin not in origins:
+            origins.append(origin)
+    return origins or list(DEFAULT_CORS_ORIGINS)
+
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "AgriSense AI Irrigation Advisor"
@@ -28,12 +57,9 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = f"sqlite:///{BASE_DIR}/agrisense.db"
 
-    CORS_ORIGINS: List[str] = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ]
+    # NoDecode: read the raw text and parse it below, so a hosting dashboard value such as
+    # https://agrisense.vercel.app (no JSON brackets) no longer stops the server at startup.
+    CORS_ORIGINS: Annotated[List[str], NoDecode] = list(DEFAULT_CORS_ORIGINS)
 
     GEE_PROJECT_ID: str | None = None
     BHOONIDHI_USER_ID: str | None = None
@@ -41,6 +67,11 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str | None = None
     OPENAI_MODEL: str = "gpt-4o-mini"
     OPENAI_CONFIDENCE_THRESHOLD: float = 0.5
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, value: Any) -> List[str]:
+        return parse_cors_origins(value)
 
     model_config = SettingsConfigDict(
         env_file=[str(BASE_DIR / ".env"), ".env"],

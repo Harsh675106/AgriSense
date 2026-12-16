@@ -28,7 +28,7 @@ services:
         sync: false
       - key: BHOONIDHI_PASSWORD
         sync: false
-      # JSON list holding your Vercel address, e.g. ["https://agrisense.vercel.app"]
+      # Your Vercel address, e.g. https://agrisense.vercel.app (several: comma-separated; a JSON list also works)
       - key: CORS_ORIGINS
         sync: false
 
