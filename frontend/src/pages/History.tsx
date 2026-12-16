@@ -6,7 +6,7 @@ import { useFieldContext } from "../layouts/DashboardLayout";
 import StageNavigation, { canAccessAnalysisStage } from "../components/StageNavigation/StageNavigation";
 import { ANALYSIS_STAGES } from "../constants/analysisStages";
 import type { AnalysisStageId } from "../constants/analysisStages";
-import { hasCachedCropResult, hasCachedMoistureResult } from "../utils/analysisCache";
+import { clearAnalysisCacheForField, hasCachedCropResult, hasCachedMoistureResult } from "../utils/analysisCache";
 
 const History: React.FC = () => {
   const navigate = useNavigate();
@@ -52,12 +52,13 @@ const History: React.FC = () => {
     navigate("/area-selection");
   };
 
+  // "Open" goes to the field's crop results; "View on map" (handleViewField) shows the boundary
   const handleBrowseAnalysis = (field: any) => {
     handleSelectField(field);
-    setPreviewStage("area");
+    setPreviewStage("crop");
     sessionStorage.setItem("agrisense_stage_direction", "forward");
     sessionStorage.setItem("agrisense_from_history", "true");
-    navigate("/area-selection");
+    navigate("/crop-analysis");
   };
 
   const handleStageNavigate = (direction: "prev" | "next" | "jump", targetPath: string) => {
@@ -88,6 +89,7 @@ const History: React.FC = () => {
     setActionLoading(fieldId);
     try {
       await ApiService.deleteField(fieldId);
+      clearAnalysisCacheForField(fieldId);
       setFields((currentFields) => currentFields.filter((field) => field.field_id !== fieldId));
       setActiveFieldId((activeFieldId) => activeFieldId === fieldId ? null : activeFieldId);
       setSelectedFieldData((selectedField: any | null) => selectedField?.field_id === fieldId ? null : selectedField);

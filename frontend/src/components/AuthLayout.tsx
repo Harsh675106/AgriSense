@@ -19,21 +19,21 @@ const AuthLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
             <Satellite />
             <div>
               <strong>Crop classification</strong>
-              <span>Sentinel-2 phenology and ground-truth signals</span>
+              <span>Crop cycles from Sentinel-2 and district crop statistics, confirmed by you</span>
             </div>
           </li>
           <li>
             <Droplets />
             <div>
-              <strong>Moisture stress score</strong>
-              <span>NDMI, VCI, radar and land-surface temperature</span>
+              <strong>Crop water stress</strong>
+              <span>Compared with your field's own past years, plus a soil water balance</span>
             </div>
           </li>
           <li>
             <CloudSun />
             <div>
-              <strong>Irrigation-ready weather</strong>
-              <span>Field-level forecast, ET and rainfall outlook</span>
+              <strong>Irrigation date and amount</strong>
+              <span>FAO-56 crop water use with the 7-day forecast</span>
             </div>
           </li>
         </ul>

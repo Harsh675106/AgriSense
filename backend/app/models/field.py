@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Text
+from sqlalchemy import Column, Date, Integer, String, Float, ForeignKey, DateTime, Text
 from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -71,6 +71,13 @@ class Field(Base):
     country = Column(String, nullable=True)
     postal_code = Column(String, nullable=True)
     
+    # Farm details entered by the farmer (all optional). They override satellite estimates.
+    confirmed_crop = Column(String, nullable=True)
+    sowing_date = Column(Date, nullable=True)
+    irrigation_method = Column(String, nullable=True)      # flood | sprinkler | drip
+    last_irrigation_date = Column(Date, nullable=True)
+    farm_info_updated_at = Column(DateTime(timezone=True), nullable=True)
+
     # Timestamps
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

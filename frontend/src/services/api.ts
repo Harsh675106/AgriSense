@@ -193,29 +193,39 @@ class ApiService {
     return this.handleResponse(res);
   }
 
-  // --- STAGE 2 & 3 ANALYSIS ---
-  static async analyzeCropStage(fieldId: string, geometry: any): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/analysis/crop`, {
-      method: "POST",
+  // --- FARM INFO (farmer-confirmed crop, sowing date, irrigation) ---
+  static async updateFarmInfo(
+    fieldId: string,
+    info: {
+      confirmed_crop?: string | null;
+      sowing_date?: string | null;
+      irrigation_method?: "flood" | "sprinkler" | "drip" | null;
+      last_irrigation_date?: string | null;
+    },
+  ): Promise<any> {
+    const res = await fetch(`${API_BASE_URL}/fields/${fieldId}/farm-info`, {
+      method: "PATCH",
       headers: this.getHeaders(),
-      body: JSON.stringify({
-        field_id: fieldId,
-        geometry,
-      }),
+      body: JSON.stringify(info),
     });
     return this.handleResponse(res);
   }
 
-  static async analyzeMoistureStage(fieldId: string, geometry: any, cropPrediction: string, growthStage: string): Promise<any> {
+  // --- ANALYSIS (the backend reads the saved field boundary and farm info) ---
+  static async analyzeCropStage(fieldId: string): Promise<any> {
+    const res = await fetch(`${API_BASE_URL}/analysis/crop`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: JSON.stringify({ field_id: fieldId }),
+    });
+    return this.handleResponse(res);
+  }
+
+  static async analyzeMoistureStage(fieldId: string): Promise<any> {
     const res = await fetch(`${API_BASE_URL}/analysis/moisture`, {
       method: "POST",
       headers: this.getHeaders(),
-      body: JSON.stringify({
-        field_id: fieldId,
-        geometry,
-        crop_prediction: cropPrediction,
-        growth_stage: growthStage,
-      }),
+      body: JSON.stringify({ field_id: fieldId }),
     });
     return this.handleResponse(res);
   }

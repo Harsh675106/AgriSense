@@ -1,0 +1,62 @@
+# Render Blueprint for the AgriSense backend (FastAPI), free plan.
+# Render dashboard: New > Blueprint > pick this repo. It reads this file.
+# Secrets (sync: false) are never stored here: Render asks for them when the Blueprint is created.
+services:
+  - type: web
+    name: agrisense-backend
+    runtime: python
+    plan: free
+    # Same region as the Neon database (AWS Singapore) for fast queries. Can't be changed later.
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # One process, no --reload. Render sets $PORT.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      # ---- Secrets: enter the values from backend/.env in the Render dashboard ----
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      # The whole service-account key file as one line (see start.md).
+      - key: GEE_SERVICE_ACCOUNT_KEY_JSON
+        sync: false
+      - key: BHOONIDHI_USER_ID
+        sync: false
+      - key: BHOONIDHI_PASSWORD
+        sync: false
+      # JSON list holding your Vercel address, e.g. ["https://agrisense.vercel.app"]
+      - key: CORS_ORIGINS
+        sync: false
+
+      # ---- Memory: the free plan has 0.1 CPU and 512 MB. One math-library thread cuts reserved
+      #      memory from ~870 MB to ~165 MB (measured) without changing any results. ----
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+
+      # ---- Non-secret settings: same values as backend/.env, so results match local runs ----
+      - key: PROJECT_NAME
+        value: AgriSense AI Irrigation Advisor
+      - key: API_V1_STR
+        value: /api
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "10080"
+      - key: GEE_PROJECT_ID
+        value: agrisense-satellite
+      - key: GEE_S2_CLOUD_SCORE_THRESHOLD
+        value: "0.60"
+      - key: GEE_S2_MIN_VALID_COVERAGE_PCT
+        value: "50"
+      - key: GEE_S1_MIN_VALID_COVERAGE_PCT
+        value: "50"
+      - key: OPENAI_TRANSLATE_MODE
+        value: model
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini

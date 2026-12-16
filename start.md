@@ -121,9 +121,14 @@ Setup is done. Now use the [Quick start](#quick-start-already-set-up).
 1. Open http://localhost:5173, click **Get started** and create an account. Then sign in.
 2. Go to **Field Analysis** and find your field: search a village, use GPS, or zoom the map.
 3. Draw the field: click the polygon tool (top right of the map), click each corner, then click the first corner again.
-4. Click **Confirm Field**. The AI checks it is farmland (10 to 20 seconds), then the field is saved.
-5. **Crop analysis** starts by itself and takes **a few minutes**. When it's done, click **Next** for moisture stress.
-6. **Field History** lists your saved fields. **Weather** shows a 10-day forecast.
+4. Click **Confirm Field**. AgriSense checks the field is in Punjab, the AI checks it is farmland (10 to 20 seconds), then the field is saved.
+   Fields outside Punjab are refused with "AgriSense currently supports fields in Punjab, India".
+5. **Crop & Growth Stage** starts by itself and usually takes 20 to 60 seconds. It shows the crop with its basis
+   (district statistics, satellite signs, or "confirmed by you"), the growth stage and the crop cycle.
+   **Confirm the crop and sowing date** on this page: stage and irrigation then use your values instead of estimates.
+6. Click **Next** for **Water & Irrigation**: water stress compared with the field's own past years, and FAO-56
+   irrigation advice. Enter your **irrigation method** and **last irrigation date** there to get the date and amount of the next irrigation.
+7. **Field History** lists your saved fields. **Weather** shows a 10-day forecast for the selected field.
 
 **Tips for testing:**
 - Use an email like `name@agrisense-demo.com`. Emails ending in `.test` are rejected.
@@ -199,14 +204,17 @@ After fixing any of these, restart the backend.
 
 ### Analysis problems
 
-- **Crop result is "Insufficient Data"**
-  There weren't enough cloud-free satellite images in the last 120 days (common in the monsoon). This isn't a bug. Try later or try another field.
-- **Low confidence, with the note "crop taken from district statistics only"**
-  The field looked bare or harvested from space, so the guess comes from district crop statistics. This is expected.
-- **"Stage 2 crop results were not found"**
-  Run crop analysis for this field first, then open moisture.
+- **"Fewer than 3 clear images; crop cycles cannot be determined"**
+  Not enough cloud-free Sentinel-2 images in the last 8 months (common in the monsoon). This isn't a bug. Try again later.
+- **Crop says "District statistics only. Please confirm"**
+  The crop is young, and young Rabi (or Kharif) crops look alike from space, so the crop comes from the district's official crop shares.
+  Confirm the crop and sowing date on the Crop page.
+- **"No crop on the field at present"**
+  The field was harvested or is fallow. Water stress and irrigation are not applicable until a new crop grows (or you confirm a newly sown crop).
+- **Irrigation shows only "Estimated crop water use"**
+  Enter your last irrigation date (and confirm the crop and sowing date). Without them the current soil water is unknown, so no irrigation date is given.
 - **It seems stuck**
-  A run takes a few minutes. Watch the backend window for progress lines and don't refresh the page.
+  A run usually takes 20 to 60 seconds, longer when Earth Engine is busy. Watch the backend window and don't refresh the page.
 
 ### Website problems
 
@@ -235,7 +243,15 @@ After fixing any of these, restart the backend.
 
 ## Extras
 
-**Start with an empty database.** Stop the backend, delete `backend\agrisense.db`, then start the backend again. ⚠️ This permanently deletes all accounts and fields.
+**Database.** On this PC the data is in a cloud PostgreSQL database (Neon), set by `DATABASE_URL` in `backend\.env`;
+the website and the deployed app share it. `backend\agrisense.db` is only the old SQLite backup.
+
+**Run the backend tests** (no internet needed):
+```powershell
+cd backend
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe -m pytest tests
+```
 
 **Reinstall everything** (broken packages, or a folder copied from another PC):
 ```powershell

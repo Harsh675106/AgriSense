@@ -1,5 +1,7 @@
-from datetime import datetime
+"""Weather response. Every measured value is Optional: a value the model did not provide is null
+(shown as "—"), never a made-up default. Real zeros stay zero."""
 from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -12,137 +14,146 @@ class WeatherConditionInfo(BaseModel):
 
 
 class CurrentWeather(BaseModel):
-    time: str
-    temperature: float = Field(..., description="Current 2m air temperature in °C")
-    apparent_temperature: float = Field(..., description="Feels like temperature in °C")
-    is_day: bool
-    relative_humidity: float = Field(..., description="Relative humidity in %")
-    dew_point: Optional[float] = Field(None, description="Dew point in °C")
-    precipitation: float = Field(0.0, description="Current precipitation rate in mm")
-    rain: float = Field(0.0, description="Rain in mm")
-    showers: float = Field(0.0, description="Showers in mm")
-    snowfall: float = Field(0.0, description="Snowfall in cm")
-    cloud_cover: int = Field(..., description="Total cloud cover in %")
-    pressure_msl: float = Field(..., description="Sea level atmospheric pressure in hPa")
-    surface_pressure: float = Field(..., description="Surface atmospheric pressure in hPa")
-    wind_speed: float = Field(..., description="Wind speed at 10m in km/h")
-    wind_direction: int = Field(..., description="Wind direction at 10m in degrees (0-360)")
-    wind_direction_cardinal: str = Field("N", description="Cardinal direction (N, NE, E, SE, S, SW, W, NW)")
-    wind_gusts: float = Field(0.0, description="Wind gusts at 10m in km/h")
-    weather_code: int
-    condition: WeatherConditionInfo
+    time: Optional[str] = None
+    temperature: Optional[float] = Field(None, description="2 m air temperature, °C")
+    apparent_temperature: Optional[float] = Field(None, description="Feels-like temperature, °C")
+    is_day: Optional[bool] = None
+    relative_humidity: Optional[float] = Field(None, description="Relative humidity, %")
+    dew_point: Optional[float] = Field(None, description="Dew point, °C")
+    precipitation: Optional[float] = Field(None, description="Precipitation in the current hour, mm")
+    rain: Optional[float] = None
+    showers: Optional[float] = None
+    snowfall: Optional[float] = Field(None, description="Snowfall, cm")
+    cloud_cover: Optional[int] = Field(None, description="Total cloud cover, %")
+    pressure_msl: Optional[float] = Field(None, description="Sea-level pressure, hPa")
+    surface_pressure: Optional[float] = Field(None, description="Surface pressure, hPa")
+    wind_speed: Optional[float] = Field(None, description="10 m wind speed, km/h")
+    wind_direction: Optional[int] = Field(None, description="10 m wind direction, degrees")
+    wind_direction_cardinal: Optional[str] = None
+    wind_gusts: Optional[float] = Field(None, description="10 m wind gusts, km/h")
+    weather_code: Optional[int] = None
+    condition: Optional[WeatherConditionInfo] = None
     temp_max_today: Optional[float] = None
     temp_min_today: Optional[float] = None
-    precipitation_probability: Optional[int] = 0
+    precipitation_probability: Optional[int] = None
 
 
 class HourlyForecastItem(BaseModel):
     time: str
     hour_label: str
-    temperature: float
-    apparent_temperature: float
-    relative_humidity: int
+    is_day: Optional[bool] = None
+    temperature: Optional[float] = None
+    apparent_temperature: Optional[float] = None
+    relative_humidity: Optional[int] = None
     dew_point: Optional[float] = None
-    precipitation_probability: int
-    precipitation: float
-    rain: float
-    showers: float
-    snowfall: float
-    weather_code: int
-    condition: WeatherConditionInfo
-    pressure_msl: float
-    surface_pressure: float
-    cloud_cover: int
+    precipitation_probability: Optional[int] = None
+    precipitation: Optional[float] = None
+    rain: Optional[float] = None
+    showers: Optional[float] = None
+    snowfall: Optional[float] = None
+    weather_code: Optional[int] = None
+    condition: Optional[WeatherConditionInfo] = None
+    pressure_msl: Optional[float] = None
+    surface_pressure: Optional[float] = None
+    cloud_cover: Optional[int] = None
     visibility_km: Optional[float] = None
-    evapotranspiration: Optional[float] = None
     et0: Optional[float] = None
     vpd_kpa: Optional[float] = None
-    wind_speed: float
-    wind_direction: int
-    wind_direction_cardinal: str
-    wind_gusts: float
+    wind_speed: Optional[float] = None
+    wind_direction: Optional[int] = None
+    wind_direction_cardinal: Optional[str] = None
+    wind_gusts: Optional[float] = None
     uv_index: Optional[float] = None
     direct_radiation: Optional[float] = None
     shortwave_radiation: Optional[float] = None
-    soil_moisture_surface: Optional[float] = None  # 0-1cm (m³/m³)
-    soil_temperature_surface: Optional[float] = None  # 0cm (°C)
+    soil_moisture_surface: Optional[float] = None  # 0-7 cm layer (m³/m³), model estimate
+    soil_temperature_surface: Optional[float] = None  # 0 cm (°C)
 
 
 class DailyForecastItem(BaseModel):
     date: str
     day_name: str
     formatted_date: str
-    weather_code: int
-    condition: WeatherConditionInfo
-    temp_max: float
-    temp_min: float
-    apparent_temp_max: float
-    apparent_temp_min: float
-    sunrise: str
-    sunset: str
-    daylight_duration_hours: float
-    sunshine_duration_hours: float
-    uv_index_max: float
-    precipitation_sum: float
-    rain_sum: float
-    showers_sum: float
-    snowfall_sum: float
-    precipitation_hours: float
-    precipitation_probability_max: int
-    wind_speed_max: float
-    wind_gusts_max: float
-    wind_direction_dominant: int
-    wind_direction_cardinal: str
+    weather_code: Optional[int] = None
+    condition: Optional[WeatherConditionInfo] = None
+    temp_max: Optional[float] = None
+    temp_min: Optional[float] = None
+    apparent_temp_max: Optional[float] = None
+    apparent_temp_min: Optional[float] = None
+    sunrise: Optional[str] = None
+    sunset: Optional[str] = None
+    daylight_duration_hours: Optional[float] = None
+    sunshine_duration_hours: Optional[float] = None
+    uv_index_max: Optional[float] = None
+    precipitation_sum: Optional[float] = None
+    rain_sum: Optional[float] = None
+    showers_sum: Optional[float] = None
+    snowfall_sum: Optional[float] = None
+    precipitation_hours: Optional[float] = None
+    precipitation_probability_max: Optional[int] = None
+    wind_speed_max: Optional[float] = None
+    wind_gusts_max: Optional[float] = None
+    wind_direction_dominant: Optional[int] = None
+    wind_direction_cardinal: Optional[str] = None
     et0_fao_sum: Optional[float] = None
     shortwave_radiation_sum: Optional[float] = None
 
 
 class SoilMoistureDepth(BaseModel):
-    depth_label: str  # e.g., "0–1 cm (Surface)", "1–3 cm", "3–9 cm", "9–27 cm (Root Zone)", "27–81 cm (Deep)"
+    depth_label: str  # the model's own layers, e.g. "0–7 cm"
     depth_code: str
-    moisture_m3m3: float  # volumetric fraction m³/m³
-    moisture_percentage: float  # scaled percentage representation
-    status: str  # "Saturated", "Adequate", "Moderate Deficit", "Dry"
+    moisture_m3m3: Optional[float] = None  # volumetric water content, model estimate
 
 
 class SoilTemperatureDepth(BaseModel):
-    depth_label: str  # e.g., "0 cm (Surface)", "6 cm", "18 cm (Seed Zone)", "54 cm (Sub-Soil)"
-    temperature_c: float
+    depth_label: str
+    temperature_c: Optional[float] = None
 
 
 class AgriculturalWeather(BaseModel):
-    et0_today_mm: float
-    et0_weekly_total_mm: float
-    et0_interpretation: str
-    et0_trend: List[dict]  # [{ date: str, et0: float, rain: float }]
+    et0_today_mm: Optional[float] = None
+    et0_weekly_total_mm: Optional[float] = None
+    et0_interpretation: Optional[str] = None
+    et0_note: str = (
+        "Reference evapotranspiration (ET₀, FAO-56 Penman-Monteith) is the water use of a short, well-watered grass. "
+        "A crop uses Kc × ET₀, where Kc depends on the crop and its growth stage."
+    )
+    et0_trend: List[dict]  # [{date, day, et0, rain}] (values may be null)
     soil_moisture_levels: List[SoilMoistureDepth]
+    soil_moisture_note: str
     soil_temperatures: List[SoilTemperatureDepth]
-    current_vpd_kpa: float
-    vpd_status: str  # "Low (Fungal Risk)", "Optimal", "Moderate Stress", "High Stress", "Severe Stress"
-    vpd_explanation: str
-    vpd_trend: List[dict]  # [{ time: str, vpd: float }]
+    current_vpd_kpa: Optional[float] = None
+    vpd_status: Optional[str] = None
+    vpd_explanation: Optional[str] = None
+    vpd_trend: List[dict]  # [{time, vpd, temp}]
 
 
-class IrrigationOutlook(BaseModel):
-    forecast_rainfall_48h_mm: float
-    forecast_rainfall_72h_mm: float
-    forecast_et0_48h_mm: float
-    forecast_et0_72h_mm: float
-    net_atmospheric_deficit_48h_mm: float
-    net_atmospheric_deficit_72h_mm: float
-    rain_probability_max_48h: int
-    upcoming_dry_days_count: int
-    risk_level: str  # "LOW", "MODERATE", "HIGH", "CRITICAL"
-    advisory_headline: str
-    advisory_body: str
-    field_actions: List[str]
-    scientific_disclaimer: str = "Weather-based atmospheric water balance contribution to irrigation assessment. For physical sub-surface root-zone measurements, consult the Soil Moisture analysis module."
+class WaterOutlook(BaseModel):
+    """Weather-only rain versus reference evapotranspiration. Not irrigation advice: that needs the
+    crop, its stage, the soil and the last irrigation (see the Moisture & irrigation page)."""
+    hours_covered_48h: int
+    hours_covered_72h: int
+    rain_48h_mm: Optional[float] = None
+    rain_72h_mm: Optional[float] = None
+    et0_48h_mm: Optional[float] = None
+    et0_72h_mm: Optional[float] = None
+    balance_48h_mm: Optional[float] = Field(None, description="Rain minus ET₀ over the next 48 hours; negative = more evaporative demand than rain")
+    balance_72h_mm: Optional[float] = None
+    rain_probability_max_48h: Optional[int] = None
+    rain_7d_mm: Optional[float] = None
+    et0_7d_mm: Optional[float] = None
+    dry_days_7d: Optional[int] = Field(None, description="Days in the next 7 (today included) with under 1 mm of rain; not necessarily consecutive")
+    headline: str
+    note: str = (
+        "ET₀ is the water use of a reference grass, not of your crop. For a field's irrigation date and amount, "
+        "use the Water & Irrigation page, which applies the FAO-56 water balance with the crop, growth stage, soil and your last irrigation."
+    )
 
 
 class WeatherAlert(BaseModel):
     id: str
-    severity: str  # "advisory", "caution", "warning", "critical"
-    category: str  # "rainfall", "temperature", "wind", "vpd", "drought", "storm"
+    severity: str  # "advisory", "caution", "warning"
+    category: str  # "rainfall", "temperature", "wind", "vpd", "humidity", "drought", "storm"
     title: str
     message: str
     recommendation: str
@@ -150,61 +161,63 @@ class WeatherAlert(BaseModel):
 
 
 class SolarConditions(BaseModel):
-    sunrise: str
-    sunset: str
-    daylight_duration_hours: float
-    sunshine_duration_hours: float
-    uv_index_current: float
-    uv_index_max: float
-    direct_radiation_wm2: float
-    shortwave_radiation_wm2: float
-    diffuse_radiation_wm2: float
-    sun_position_percent: float  # 0 to 100% of daylight elapsed
-    is_day: bool
+    sunrise: Optional[str] = None
+    sunset: Optional[str] = None
+    daylight_duration_hours: Optional[float] = None
+    sunshine_duration_hours: Optional[float] = None
+    uv_index_current: Optional[float] = None
+    uv_index_max: Optional[float] = None
+    direct_radiation_wm2: Optional[float] = None
+    shortwave_radiation_wm2: Optional[float] = None
+    diffuse_radiation_wm2: Optional[float] = None
+    sun_position_percent: Optional[float] = None  # 0-100 % of daylight elapsed
+    is_day: Optional[bool] = None
 
 
 class WindConditions(BaseModel):
-    speed_kmh: float
-    direction_degrees: int
-    cardinal_direction: str
-    gusts_kmh: float
-    wind_scale_description: str  # Beaufort scale description (e.g., "Gentle Breeze", "Moderate Breeze")
-    hourly_trend: List[dict]  # [{ time: str, speed: float, gusts: float, direction: int }]
+    speed_kmh: Optional[float] = None
+    direction_degrees: Optional[int] = None
+    cardinal_direction: Optional[str] = None
+    gusts_kmh: Optional[float] = None
+    wind_scale_description: Optional[str] = None  # Beaufort description
+    hourly_trend: List[dict]  # [{time, speed, gusts, direction}]
 
 
 class AtmosphericConditions(BaseModel):
-    relative_humidity_percent: float
-    dew_point_c: float
-    apparent_temperature_c: float
-    surface_pressure_hpa: float
-    sea_level_pressure_hpa: float
-    cloud_cover_percent: int
-    visibility_km: float
-    vpd_kpa: float
-    vpd_status: str
+    relative_humidity_percent: Optional[float] = None
+    dew_point_c: Optional[float] = None
+    apparent_temperature_c: Optional[float] = None
+    surface_pressure_hpa: Optional[float] = None
+    sea_level_pressure_hpa: Optional[float] = None
+    cloud_cover_percent: Optional[int] = None
+    visibility_km: Optional[float] = None
+    vpd_kpa: Optional[float] = None
+    vpd_status: Optional[str] = None
 
 
 class TimelinePeriod(BaseModel):
     period: str  # "Morning", "Afternoon", "Evening", "Night"
     time_range: str
-    temperature: float
-    condition: WeatherConditionInfo
-    precipitation_probability: int
-    rain_mm: float
-    relative_humidity: int
-    wind_speed: float
+    temperature: Optional[float] = None
+    condition: Optional[WeatherConditionInfo] = None
+    precipitation_probability: Optional[int] = None
+    rain_mm: Optional[float] = None
+    relative_humidity: Optional[int] = None
+    wind_speed: Optional[float] = None
 
 
 class ModelMetadata(BaseModel):
     provider: str = "Open-Meteo"
-    primary_model: str = "ECMWF IFS HRES"
-    grid_resolution: str = "≈ 9 km"
+    model_code: str
+    primary_model: str
+    grid_resolution: str
+    model_note: Optional[str] = None
     elevation_m: Optional[float] = None
     latitude: float
     longitude: float
     timezone: str = "Asia/Kolkata"
     timezone_abbreviation: str = "IST"
-    generation_time_ms: float
+    generation_time_ms: Optional[float] = None
     cached: bool = False
     fetched_at_ist: str
 
@@ -216,7 +229,7 @@ class LocationContext(BaseModel):
     tehsil: Optional[str] = None
     district: Optional[str] = None
     state: Optional[str] = None
-    country: Optional[str] = "India"
+    country: Optional[str] = None
     area_hectares: Optional[float] = None
     area_acres: Optional[float] = None
     latitude: float
@@ -232,7 +245,7 @@ class WeatherResponse(BaseModel):
     hourly: List[HourlyForecastItem]
     daily: List[DailyForecastItem]
     agricultural: AgriculturalWeather
-    irrigation_outlook: IrrigationOutlook
+    water_outlook: WaterOutlook
     alerts: List[WeatherAlert]
     solar: SolarConditions
     wind: WindConditions

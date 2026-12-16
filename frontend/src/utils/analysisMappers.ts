@@ -1,50 +1,88 @@
-export function mapCropAnalysisToClassificationData(response: any) {
-  const mlProbabilities = response?.cropPrediction?.signals?.ml?.probabilities || {};
-  const geeDistribution = response?.cropPrediction?.signals?.gee?.class_distribution || {};
-  const allProbabilities: Record<string, number> = { ...mlProbabilities, ...geeDistribution };
+/**
+ * Display helpers for the crop and moisture analysis responses.
+ * Missing values are shown as "—" or "Not available", never replaced with a made-up number.
+ */
 
-  if (!Object.keys(allProbabilities).length && response?.cropPrediction?.label) {
-    allProbabilities[response.cropPrediction.label] = response.cropPrediction.confidence ?? 0;
-  }
+export const DASH = "—";
 
-  const legendClasses = Object.keys(geeDistribution).length
-    ? Object.keys(geeDistribution)
-    : Object.keys(allProbabilities);
-
-  const activeSources = response?.cropPrediction?.active_sources || [];
-  const decisionPolicy = activeSources.length
-    ? "Crop identified by comparing field reference samples with satellite vegetation, moisture, and radar patterns, then cross-checking the result against independent regional observations."
-    : "Crop identification is based on satellite vegetation and moisture patterns, supported by field reference data.";
-
-  return {
-    crop: response?.cropPrediction?.label ?? null,
-    confidence: response?.cropPrediction?.confidence ?? null,
-    all_probabilities: allProbabilities,
-    indices: response?.indices ?? {},
-    time_series: response?.timeSeries ?? [],
-    growth_stage: response?.growthStage?.stage ?? "N/A",
-    growth_stage_confidence: response?.growthStage?.confidence ?? null,
-    sowing_date: response?.growthStage?.sowing_date ?? null,
-    days_since_sowing: response?.growthStage?.days_since_sowing ?? null,
-    classification_map: response?.classificationMap ?? { type: "FeatureCollection", features: [] },
-    data_quality: response?.availability?.data_quality ?? "Poor",
-    classification_status: response?.processing?.status === "completed" ? "completed" : "unavailable",
-    message: response?.cropPrediction?.signals?.gee?.message || undefined,
-    legend_classes: legendClasses,
-    availability: {
-      decision_policy: decisionPolicy,
-    },
-  };
+export function fmtNum(value: unknown, digits = 2, unit = ""): string {
+  if (value === null || value === undefined || typeof value !== "number" || Number.isNaN(value)) return DASH;
+  return `${value.toFixed(digits)}${unit}`;
 }
 
-export function mapMoistureAnalysisToStressData(response: any, fieldId: string) {
-  return {
-    field_id: fieldId,
-    stress_level: response?.stressLevel ?? "Moderate Stress",
-    stress_score: response?.stressScore ?? 0,
-    stress_map: response?.stressMap ?? { type: "FeatureCollection", features: [] },
-    indicators: response?.indicators ?? {},
-    stress_time_series: response?.stressTimeSeries ?? [],
-    data_quality: response?.dataQuality ?? "Poor",
-  };
+export function fmtPct(fraction: unknown, digits = 0): string {
+  if (typeof fraction !== "number" || Number.isNaN(fraction)) return DASH;
+  return `${(fraction * 100).toFixed(digits)}%`;
+}
+
+/** An estimated probability: never shown as a certain 100% or an impossible 0%. */
+export function fmtProb(p: unknown): string {
+  if (typeof p !== "number" || Number.isNaN(p)) return DASH;
+  if (p > 0.99 && p < 1) return ">99%";
+  if (p > 0 && p < 0.01) return "<1%";
+  return `${Math.round(p * 100)}%`;
+}
+
+export function fmtDate(iso?: string | null): string {
+  if (!iso) return DASH;
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function fmtDateTime(iso?: string | null): string {
+  if (!iso) return DASH;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+export function cropDisplayName(crop?: string | null): string {
+  if (!crop) return DASH;
+  if (crop === "Paddy") return "Paddy (rice)";
+  return crop;
+}
+
+export const CROP_BASIS_LABELS: Record<string, string> = {
+  farmer_confirmed: "Confirmed by you",
+  satellite_and_statistics: "Satellite signs + district statistics",
+  district_statistics: "District statistics only",
+};
+
+export const SOWING_BASIS_LABELS: Record<string, string> = {
+  farmer: "your date",
+  satellite_estimate: "estimated from satellite green-up, about ±10 days",
+};
+
+export const DECIDED_BY_LABELS: Record<string, string> = {
+  root_zone: "Soil water balance since your last irrigation (FAO-56)",
+  satellite: "Satellite comparison with this field's past years",
+};
+
+export const IRRIGATION_METHOD_LABELS: Record<string, string> = {
+  flood: "Flood / basin",
+  sprinkler: "Sprinkler",
+  drip: "Drip",
+};
+
+/** Crops the farmer can confirm (must match backend CONFIRMABLE_CROPS). */
+export const CONFIRMABLE_CROPS = ["Wheat", "Paddy", "Cotton", "Maize", "Sugarcane", "Mustard", "Potato", "Other"];
+
+export interface FarmInfo {
+  confirmed_crop?: string | null;
+  sowing_date?: string | null;
+  irrigation_method?: string | null;
+  last_irrigation_date?: string | null;
+  farm_info_updated_at?: string | null;
+}
+
+/** NDVI chart rows: clean points, outliers (shown grey, not used) and the smoothed curve. */
+export function ndviChartRows(timeSeries: any[] = []) {
+  return timeSeries.map((row) => ({
+    date: row.date,
+    ndvi: row.outlier ? null : row.NDVI ?? null,
+    outlier: row.outlier ? row.NDVI ?? null : null,
+    smoothed: row.smoothed_ndvi ?? null,
+    outlierReason: row.outlier_reason ?? null,
+  }));
 }

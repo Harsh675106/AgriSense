@@ -19,16 +19,16 @@ export const ANALYSIS_STAGES: AnalysisStage[] = [
   {
     id: "crop",
     path: "/crop-analysis",
-    label: "Crop Classification",
+    label: "Crop & Growth Stage",
     shortLabel: "Crop",
-    description: "Satellite crop & growth stage",
+    description: "Crop, growth stage; confirm your crop",
   },
   {
     id: "moisture",
     path: "/moisture-analysis",
-    label: "Moisture Stress",
-    shortLabel: "Moisture",
-    description: "Soil moisture stress analysis",
+    label: "Water & Irrigation",
+    shortLabel: "Water",
+    description: "Crop water stress and next irrigation",
   },
 ];
 

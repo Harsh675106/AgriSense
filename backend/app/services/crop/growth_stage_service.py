@@ -1,218 +1,167 @@
-import logging
-from typing import Dict, Any, List, Tuple
-from datetime import datetime
+"""Crop growth stage.
 
-from app.services.crop.crop_name_utils import normalize_crop_name
+Known crop (confirmed by the farmer, or estimated with probability >= 0.8) and a sowing date:
+  stage = typical Punjab stage schedule (crop_calendar.py) at the temperature-adjusted days since
+  sowing (thermal_time.py), plus the FAO-56 stage used for irrigation. The satellite crop cycle
+  is used as a cross-check (a crop cannot be flowering while its canopy is still emerging, and a
+  collapse of green cover after the peak means harvest).
+Unknown crop: a crop-neutral stage from the satellite crop cycle only.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import date
+from typing import Any, Dict, Optional
+
+from app.services.crop.crop_calendar import agronomic_stage, crop_params, fao_stage_and_kc
+from app.services.crop.thermal_time import thermal_days_since
+from app.services.open_meteo_client import WeatherDataError
 
 logger = logging.getLogger("agrisense.growth_stage")
 
-CROP_STAGES = {
-    "Paddy": ["Sowing", "Germination", "Seedling", "Tillering", "Flowering", "Grain Filling", "Maturity", "Harvest"],
-    "Wheat": ["Sowing", "Germination", "Vegetative", "Stem Extension", "Flowering", "Grain Filling", "Maturity", "Harvest"],
-    "Cotton": ["Sowing", "Germination", "Seedling", "Vegetative", "Flowering", "Boll Development", "Maturity", "Harvest"],
-    "Maize": ["Sowing", "Germination", "Seedling", "Vegetative", "Tasseling/Flowering", "Cob Development", "Maturity", "Harvest"],
-    "Other Crop": ["Sowing", "Germination", "Vegetative", "Flowering", "Maturity", "Harvest"],
-    "Non-Crop": ["Stable Vegetation"],
-    "Bare Soil": ["Fallow / Bare"],
-    "Water": ["Inundated"]
+CYCLE_STAGE_TEXT = {
+    "growing": "Vegetative growth",
+    "peak": "Peak canopy",
+    "declining": "Senescence / ripening",
+    "past_peak": "Past peak canopy",
+    "possibly_harvested": "Possibly harvested (to be confirmed)",
+    "harvested": "Harvested / fallow",
+    "no_crop": "No crop",
+    "water": "Open water",
+    "continuous_canopy": "Long-duration canopy",
+    "insufficient_data": "Not determinable",
 }
 
-def estimate_sowing_date(s2_obs: List[Dict[str, Any]]) -> Tuple[str, int]:
-    """
-    Estimates the sowing date by locating the minimum NDVI (soil background or flooding)
-    followed by a sustained upward green-up trend (NDVI > 0.22).
-    Returns (sowing_date_str, days_since_sowing)
-    """
-    if len(s2_obs) < 2:
-        return s2_obs[0]['date'] if s2_obs else "", 0
-        
-    dates = [obs['date'] for obs in s2_obs]
-    ndvi_vals = [obs['NDVI'] for obs in s2_obs]
-    
-    # Simple heuristic: find the minimum NDVI in the first half of the season
-    first_half_len = max(1, len(s2_obs) // 2)
-    min_val = ndvi_vals[0]
-    min_idx = 0
-    for i in range(first_half_len):
-        if ndvi_vals[i] < min_val:
-            min_val = ndvi_vals[i]
-            min_idx = i
-            
-    # Sowing is typically around this minimum soil/flooded index date
-    sowing_date_str = dates[min_idx]
-    
-    try:
-        sowing_dt = datetime.strptime(sowing_date_str, "%Y-%m-%d")
-        latest_dt = datetime.strptime(dates[-1], "%Y-%m-%d")
-        days_since_sowing = (latest_dt - sowing_dt).days
-        if days_since_sowing < 0:
-            days_since_sowing = 0
-        return sowing_date_str, days_since_sowing
-    except Exception as e:
-        logger.warning(f"Error parsing sowing dates: {str(e)}")
-        return dates[0], 0
 
-def detect_growth_stage(crop_type: str, s2_obs: List[Dict[str, Any]], s1_obs: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """
-    Determines crop growth stage, confidence level, and physical evidences from observations.
-    """
-    if not s2_obs:
-        return {
-            "stage": "Unknown",
-            "confidence": 0.0,
-            "evidence": ["No optical satellite data available."],
-            "sowing_date": None,
-            "days_since_sowing": None
-        }
-        
-    sowing_date, days_since = estimate_sowing_date(s2_obs)
-    crop_type = normalize_crop_name(crop_type)
-    latest = s2_obs[-1]
-    latest_ndvi = latest['NDVI']
-    latest_ndmi = latest['NDMI']
-    latest_ndwi = latest['NDWI']
-    
-    # Calculate recent NDVI changes
-    recent_trend = "stable"
-    if len(s2_obs) >= 3:
-        n1, n2, n3 = s2_obs[-3]['NDVI'], s2_obs[-2]['NDVI'], s2_obs[-1]['NDVI']
-        if n3 - n1 > 0.05:
-            recent_trend = "increasing"
-        elif n1 - n3 > 0.05:
-            recent_trend = "decreasing"
-            
-    # Average SAR S1 VH if S1 data is available
-    latest_vh = s1_obs[-1]['VH'] if s1_obs else -20.0
-    
-    stage = "Unknown"
-    confidence = 0.5
-    evidence = []
-    
-    if crop_type in ["Non-Crop", "Bare Soil", "Water"]:
-        stage = CROP_STAGES[crop_type][0]
-        confidence = 0.95
-        evidence.append(f"Permanent class confirmed by land cover classification. Current NDVI: {latest_ndvi:.2f}.")
-        return {
-            "stage": stage,
-            "confidence": confidence,
-            "evidence": evidence,
-            "sowing_date": None,
-            "days_since_sowing": None
-        }
-        
-    # Paddy phenological classification rules
-    if crop_type == "Paddy":
-        evidence.append(f"Days since sowing estimate: {days_since} days.")
-        
-        # 1. Inundation/Sowing
-        if days_since <= 15 or (latest_ndvi < 0.22 and latest_ndwi > 0.05):
-            stage = "Sowing"
-            confidence = 0.85
-            evidence.append(f"High surface moisture (NDWI: {latest_ndwi:.2f}) and low vegetation (NDVI: {latest_ndvi:.2f}) consistent with flooded paddy fields.")
-            
-        # 2. Germination / Seedling
-        elif days_since <= 30 or (0.22 <= latest_ndvi < 0.35 and recent_trend == "increasing"):
-            stage = "Seedling"
-            confidence = 0.80
-            evidence.append(f"Mild green cover (NDVI: {latest_ndvi:.2f}) showing positive growth trend.")
-            
-        # 3. Tillering
-        elif days_since <= 60 or (0.35 <= latest_ndvi < 0.60 and recent_trend == "increasing"):
-            stage = "Tillering"
-            confidence = 0.85
-            evidence.append(f"Strong vegetative growth. NDVI rising to {latest_ndvi:.2f} and SAR VH response ({latest_vh:.1f} dB) indicating vegetative biomass buildup.")
-            
-        # 4. Flowering / Panicle Initiation
-        elif days_since <= 90 or (latest_ndvi >= 0.60 and recent_trend in ["increasing", "stable"]):
-            stage = "Flowering"
-            confidence = 0.80
-            evidence.append(f"Peak canopy density (NDVI: {latest_ndvi:.2f}) and maximum leaf water content (NDMI: {latest_ndmi:.2f}) indicating reproduction phase.")
-            
-        # 5. Grain Filling
-        elif days_since <= 110 or (0.50 <= latest_ndvi < 0.65 and recent_trend == "decreasing" and latest_ndmi < 0.25):
-            stage = "Grain Filling"
-            confidence = 0.75
-            evidence.append(f"Slight decrease in NDVI ({latest_ndvi:.2f}) and leaf moisture (NDMI: {latest_ndmi:.2f}) representing grain dry down.")
-            
-        # 6. Maturity
-        elif days_since <= 125 or (0.28 <= latest_ndvi < 0.50 and recent_trend == "decreasing"):
-            stage = "Maturity"
-            confidence = 0.80
-            evidence.append(f"Senescence phase. NDVI declined to {latest_ndvi:.2f} as crop turns golden.")
-            
-        # 7. Harvested
-        else:
-            stage = "Harvest"
-            confidence = 0.90
-            evidence.append(f"Paddy field harvested. NDVI dropped to bare soil level ({latest_ndvi:.2f}).")
-            
-    # Cotton rules
-    elif crop_type == "Cotton":
-        evidence.append(f"Days since sowing estimate: {days_since} days.")
-        if days_since <= 20:
-            stage = "Sowing"
-            confidence = 0.80
-            evidence.append(f"Low green cover (NDVI: {latest_ndvi:.2f}) close to sowing.")
-        elif days_since <= 45:
-            stage = "Vegetative"
-            confidence = 0.85
-            evidence.append(f"NDVI rising ({latest_ndvi:.2f}) indicating node formation.")
-        elif days_since <= 85:
-            stage = "Flowering"
-            confidence = 0.80
-            evidence.append(f"Squaring/flowering phase. NDVI at {latest_ndvi:.2f} with strong VH return.")
-        elif days_since <= 115:
-            stage = "Boll Development"
-            confidence = 0.75
-            evidence.append(f"High canopy density. NDVI at {latest_ndvi:.2f} and NDMI at {latest_ndmi:.2f}.")
-        else:
-            stage = "Maturity"
-            confidence = 0.85
-            evidence.append(f"Cotton bolls opening. NDVI starting to fall ({latest_ndvi:.2f}).")
-            
-    # Maize rules
-    elif crop_type == "Maize":
-        evidence.append(f"Days since sowing estimate: {days_since} days.")
-        if days_since <= 15:
-            stage = "Sowing"
-            confidence = 0.80
-            evidence.append("Recent planting stage.")
-        elif days_since <= 45:
-            stage = "Vegetative"
-            confidence = 0.85
-            evidence.append(f"Fast stem elongation. NDVI at {latest_ndvi:.2f}.")
-        elif days_since <= 75:
-            stage = "Tasseling/Flowering"
-            confidence = 0.85
-            evidence.append(f"Peak greening. NDVI at maximum ({latest_ndvi:.2f}).")
-        else:
-            stage = "Maturity"
-            confidence = 0.80
-            evidence.append(f"Cob maturity phase. NDVI declining to {latest_ndvi:.2f}.")
-            
-    else: # Fallback / Wheat / Other
-        evidence.append(f"Days since sowing estimate: {days_since} days.")
-        if latest_ndvi < 0.20:
-            stage = "Sowing"
-            confidence = 0.70
-            evidence.append(f"Very low NDVI ({latest_ndvi:.2f}) consistent with bare soil.")
-        elif recent_trend == "increasing":
-            stage = "Vegetative"
-            confidence = 0.75
-            evidence.append(f"NDVI increasing to {latest_ndvi:.2f}.")
-        elif latest_ndvi >= 0.55:
-            stage = "Flowering"
-            confidence = 0.70
-            evidence.append(f"High green index ({latest_ndvi:.2f}) suggesting active reproduction phase.")
-        else:
-            stage = "Maturity"
-            confidence = 0.70
-            evidence.append(f"NDVI declining to {latest_ndvi:.2f}.")
-            
+def crop_schedule(params: Dict[str, Any]) -> Dict[str, Any]:
+    """Typical Punjab stage schedule (PAU) and FAO-56 stage lengths in days after sowing, for timelines."""
+    duration = params["duration_days"]
+    stages = params["stages"]
+    critical = set(params.get("critical_stages", []))
+    pau = [
+        {"name": name, "start_day": start, "end_day": stages[i + 1][0] if i + 1 < len(stages) else duration,
+         "critical": name in critical}
+        for i, (start, name) in enumerate(stages)
+        if start < duration
+    ]
+    fao, day = [], 0
+    for name, length in zip(("Initial", "Crop development", "Mid-season", "Late season"), params["fao_stages"]):
+        fao.append({"name": name, "start_day": day, "end_day": day + length})
+        day += length
+    return {"duration_days": duration, "stages": pau, "fao_stages": fao,
+            "source": "Typical Punjab schedule (PAU Package of Practices); FAO-56 Table 11 stage lengths"}
+
+
+def ndvi_cycle_stage(cycle_result: Dict[str, Any]) -> Dict[str, Any]:
+    status = cycle_result.get("status")
+    current = cycle_result.get("current") or {}
+    stage = CYCLE_STAGE_TEXT.get(status, "Not determinable")
+    if status == "growing" and current.get("age_days") is not None and current["age_days"] <= 30:
+        stage = "Emergence / early growth"
+    evidence = [cycle_result.get("status_text", "")]
+    if current.get("age_days") is not None:
+        evidence.append(f"Green-up started about {current['age_days']} days before the latest image ({cycle_result.get('latest_date')}).")
     return {
         "stage": stage,
-        "confidence": confidence,
-        "evidence": evidence,
+        "fao_stage": None,
+        "method": "satellite_crop_cycle",
+        "method_text": "From the satellite green-cover curve only (crop type not confirmed).",
+        "evidence": [e for e in evidence if e],
+        "warnings": [],
+    }
+
+
+async def detect_growth_stage(
+    *,
+    crop: Optional[str],
+    crop_basis: Optional[str],
+    sowing_date: Optional[str],
+    sowing_basis: Optional[str],
+    cycle_result: Dict[str, Any],
+    latitude: float,
+    longitude: float,
+    today: date,
+) -> Dict[str, Any]:
+    params = crop_params(crop)
+    status = cycle_result.get("status")
+    if params is None or not sowing_date:
+        result = ndvi_cycle_stage(cycle_result)
+        result.update(sowing_date=sowing_date, sowing_date_basis=sowing_basis, days_since_sowing=None, crop=crop)
+        if params is None and crop:
+            result["evidence"].append(f"No stage schedule for '{crop}'; stage taken from the green-cover curve.")
+        return result
+
+    sowing = date.fromisoformat(sowing_date)
+    days = (today - sowing).days
+    reference = params.get("date_reference", "sowing")
+    evidence = []
+    warnings = []
+    thermal: Dict[str, Any] = {}
+    try:
+        thermal = await thermal_days_since(latitude, longitude, sowing, today, params["gdd_base_c"], params["gdd_cap_c"])
+        adjusted = thermal["adjusted_days"]
+        if abs(thermal["ratio"] - 1.0) >= 0.03:
+            warmer = "warmer" if thermal["ratio"] > 1 else "cooler"
+            evidence.append(
+                f"This season has been {warmer} than normal ({thermal['gdd']:.0f} vs {thermal['gdd_normal']:.0f} growing degree days, base {params['gdd_base_c']:g} °C), "
+                f"so {days} calendar days count as about {adjusted:.0f} days of crop development."
+            )
+        else:
+            evidence.append(f"Temperatures since {reference} have been close to normal ({thermal['gdd']:.0f} vs {thermal['gdd_normal']:.0f} growing degree days).")
+        method = "crop_calendar_gdd"
+    except WeatherDataError as exc:
+        adjusted = float(days)
+        warnings.append(f"Temperature adjustment unavailable ({exc}); stage uses calendar days.")
+        method = "crop_calendar_days"
+
+    stage, upcoming = agronomic_stage(params, adjusted)
+    fao_stage, kc = fao_stage_and_kc(params, adjusted)
+    evidence.insert(0, f"{days} days since {reference} on {sowing_date} ({'your date' if sowing_basis == 'farmer' else 'estimated from satellite green-up, about ±10 days'}).")
+
+    # Cross-checks with the satellite crop cycle
+    mid_start = params["fao_stages"][0] + params["fao_stages"][1]
+    current = cycle_result.get("current") or {}
+    latest_ndvi = cycle_result.get("latest_smoothed_ndvi")
+    if status == "harvested":
+        harvest = (cycle_result.get("previous") or {}).get("harvest_date")
+        if harvest and date.fromisoformat(harvest) > sowing:
+            stage, upcoming, fao_stage = "Harvested", None, "After harvest"
+            evidence.append(f"Satellite shows the crop was harvested around {harvest}.")
+        elif days > 30:
+            warnings.append("Satellite shows no green crop on the field yet. Check crop establishment or the sowing date.")
+    elif status == "growing" and adjusted >= mid_start + 10 and latest_ndvi is not None and latest_ndvi < 0.5:
+        warnings.append(
+            f"Satellite shows the canopy still developing (NDVI {latest_ndvi:.2f}), later than expected for {crop.lower()} "
+            f"{days} days after {reference}. The crop may be late or the date may be off."
+        )
+    elif status == "declining" and adjusted < mid_start:
+        warnings.append("Green cover is falling although the crop should still be developing. Check the field for stress, pests or damage.")
+    if adjusted > params["duration_days"] and status not in ("harvested",):
+        warnings.append(f"More than the typical {params['duration_days']} days have passed; the crop should be at or past harvest.")
+
+    critical = stage in params.get("critical_stages", [])
+    return {
+        "schedule": crop_schedule(params),
+        "stage": stage,
+        "fao_stage": fao_stage,
+        "crop": crop,
+        "crop_basis": crop_basis,
+        "method": method,
+        "method_text": (
+            "Typical Punjab stage schedule (PAU Package of Practices) at temperature-adjusted days since "
+            f"{reference}; FAO-56 stage for water use."
+        ),
         "sowing_date": sowing_date,
-        "days_since_sowing": days_since
+        "sowing_date_basis": sowing_basis,
+        "date_reference": reference,
+        "days_since_sowing": days,
+        "adjusted_days": round(adjusted, 1),
+        "thermal_time": thermal or None,
+        "kc": round(kc, 2),
+        "critical_stage": critical,
+        "next_stage": {"name": upcoming[0], "in_days": max(0, round(upcoming[1]))} if upcoming else None,
+        "evidence": evidence,
+        "warnings": warnings,
+        "cycle_status": status,
+        "cycle_age_days": current.get("age_days"),
     }

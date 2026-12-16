@@ -13,6 +13,7 @@ import {
   PanelLeftOpen,
 } from "lucide-react";
 import ApiService from "../services/api";
+import { clearAllAnalysisCache } from "../utils/analysisCache";
 import AppErrorBoundary from "../components/AppErrorBoundary";
 import LeafMark from "../components/LeafMark";
 
@@ -58,8 +59,8 @@ const ANALYSIS_PATHS = ["/area-selection", "/crop-analysis", "/moisture-analysis
 const PAGE_TITLES: Record<string, { section?: string; title: string }> = {
   "/home": { title: "Home" },
   "/area-selection": { section: "Field analysis", title: "Select area" },
-  "/crop-analysis": { section: "Field analysis", title: "Crop classification" },
-  "/moisture-analysis": { section: "Field analysis", title: "Moisture stress" },
+  "/crop-analysis": { section: "Field analysis", title: "Crop and growth stage" },
+  "/moisture-analysis": { section: "Field analysis", title: "Water stress and irrigation" },
   "/history": { title: "Field history" },
   "/weather": { title: "Weather" },
   "/settings": { title: "Settings" },
@@ -93,10 +94,11 @@ const DashboardLayout: React.FC = () => {
   const [cropGrid, setCropGrid] = useState<any | null>(null);
   const [moistureGrid, setMoistureGrid] = useState<any | null>(null);
 
-  // Dynamic Season from OpenAI
-  const [currentSeason, setCurrentSeason] = useState<string>("Kharif Season 2026");
+  // Punjab calendar season from the backend ("" until loaded; nothing is guessed here)
+  const [currentSeason, setCurrentSeason] = useState<string>("");
 
   useEffect(() => {
+    if (!ApiService.isAuthenticated()) return;
     ApiService.getCurrentSeason()
       .then((data) => {
         if (data?.season_name) {
@@ -104,7 +106,7 @@ const DashboardLayout: React.FC = () => {
         }
       })
       .catch((err) => {
-        console.warn("Could not fetch current season from AI:", err);
+        console.warn("Could not load the current season:", err);
       });
   }, []);
 
@@ -147,6 +149,7 @@ const DashboardLayout: React.FC = () => {
 
   const handleLogout = () => {
     ApiService.logout();
+    clearAllAnalysisCache();
     localStorage.removeItem("agrisense_selected_field");
     localStorage.removeItem("agrisense_active_field_id");
     navigate("/");
@@ -301,9 +304,9 @@ const DashboardLayout: React.FC = () => {
             </div>
 
             <div className="header-meta-group">
-              <span className="topbar-chip topbar-chip--season" title="Current cropping season">
+              <span className="topbar-chip topbar-chip--season" title="Punjab cropping calendar season for today (not field-specific)">
                 <i className="dot" />
-                {currentSeason}
+                {currentSeason || "Season —"}
               </span>
               <span
                 className={`topbar-chip topbar-chip--field ${activeFieldId ? "" : "topbar-chip--muted"}`}

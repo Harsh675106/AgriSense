@@ -1,124 +1,44 @@
+"""Punjab cropping-season calendar (deterministic; no AI involved).
+
+    Kharif: June-October (paddy, cotton, maize)
+    Rabi:   November-March (wheat, mustard, potato); labelled with both years, e.g. Rabi 2026-27
+    April-May: Rabi harvest and summer (Zaid) crops
+
+This is the calendar season for a date. A particular field's crop season comes from its own
+satellite crop cycle (see the crop analysis), which can start earlier or later.
+"""
+from __future__ import annotations
+
 import datetime
-import json
-import logging
-from typing import Dict, Any, Optional
-import httpx
-
-from app.core.config import settings
-
-logger = logging.getLogger(__name__)
-
-# Cache season by date string (e.g. "2026-09-30")
-_SEASON_CACHE: Dict[str, Dict[str, Any]] = {}
+from typing import Any, Dict
 
 
 class SeasonService:
-    @classmethod
-    def _get_fallback_season(cls, target_date: datetime.date) -> Dict[str, Any]:
-        month = target_date.month
-        year = target_date.year
-
+    @staticmethod
+    def season_for(target: datetime.date) -> Dict[str, Any]:
+        month, year = target.month, target.year
         if 6 <= month <= 10:
-            season_type = "Kharif"
-            season_name = f"Kharif Season {year}"
-            desc = "Monsoon cropping season (June to October), prominent for rice, cotton, and maize."
+            season_type, name = "Kharif", f"Kharif {year}"
+            description = "Monsoon season (June-October): paddy, cotton and maize."
         elif month in (11, 12):
-            season_type = "Rabi"
-            season_name = f"Rabi Season {year}-{year + 1}"
-            desc = "Winter cropping season (November to April), prominent for wheat, mustard, and barley."
-        elif 1 <= month <= 3:
-            season_type = "Rabi"
-            season_name = f"Rabi Season {year - 1}-{year}"
-            desc = "Winter cropping season (November to April), prominent for wheat, mustard, and barley."
+            season_type, name = "Rabi", f"Rabi {year}-{str(year + 1)[-2:]}"
+            description = "Winter season (November-March): wheat, mustard and potato."
+        elif month <= 3:
+            season_type, name = "Rabi", f"Rabi {year - 1}-{str(year)[-2:]}"
+            description = "Winter season (November-March): wheat, mustard and potato."
         else:
-            season_type = "Zaid"
-            season_name = f"Zaid Season {year}"
-            desc = "Summer cropping season (March to June), prominent for pulses, melons, and vegetables."
-
+            season_type, name = "Zaid", f"Rabi harvest / Zaid {year}"
+            description = "April-May: wheat harvest and short summer (Zaid) crops such as moong and spring maize."
         return {
-            "season_name": season_name,
+            "season_name": name,
             "season_type": season_type,
             "year": str(year),
-            "description": desc,
-            "source": "calendar_fallback",
-            "date": target_date.isoformat()
+            "description": description,
+            "source": "punjab_calendar",
+            "date": target.isoformat(),
         }
 
     @classmethod
-    async def get_current_season(cls, for_date: Optional[str] = None) -> Dict[str, Any]:
-        """
-        Determines the active Indian agricultural cropping season based on the date using OpenAI.
-        Caches the response for the day.
-        """
-        if for_date:
-            try:
-                target_date = datetime.date.fromisoformat(for_date)
-            except ValueError:
-                target_date = datetime.date.today()
-        else:
-            target_date = datetime.date.today()
-
-        date_key = target_date.isoformat()
-
-        if date_key in _SEASON_CACHE:
-            return _SEASON_CACHE[date_key]
-
-        api_key = settings.OPENAI_API_KEY
-        if not api_key:
-            fallback = cls._get_fallback_season(target_date)
-            _SEASON_CACHE[date_key] = fallback
-            return fallback
-
-        model = settings.OPENAI_MODEL or "gpt-4o-mini"
-        prompt = (
-            f"Today's date is {target_date.strftime('%B %d, %Y')} ({date_key}). "
-            "Identify the current Indian agricultural cropping season (Kharif, Rabi, or Zaid) and its crop season label. "
-            "Respond in strictly valid JSON with the following keys:\n"
-            "{\n"
-            '  "season_name": "string (e.g. Kharif Season 2026 or Rabi Season 2026-2027)",\n'
-            '  "season_type": "string (Kharif, Rabi, or Zaid)",\n'
-            '  "year": "string",\n'
-            '  "description": "string (brief 1-sentence explanation of this season and timing)"\n'
-            "}"
-        )
-
-        try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                res = await client.post(
-                    "https://api.openai.com/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json"
-                    },
-                    json={
-                        "model": model,
-                        "messages": [{"role": "user", "content": prompt}],
-                        "response_format": {"type": "json_object"},
-                        "temperature": 0.1
-                    }
-                )
-
-            if res.status_code == 200:
-                data = res.json()
-                content = json.loads(data["choices"][0]["message"]["content"])
-                season_data = {
-                    "season_name": content.get("season_name") or cls._get_fallback_season(target_date)["season_name"],
-                    "season_type": content.get("season_type") or "Kharif",
-                    "year": str(content.get("year", target_date.year)),
-                    "description": content.get("description", ""),
-                    "source": "openai",
-                    "date": date_key
-                }
-                _SEASON_CACHE[date_key] = season_data
-                return season_data
-            else:
-                logger.warning("OpenAI season query returned status %s; using fallback.", res.status_code)
-                fallback = cls._get_fallback_season(target_date)
-                _SEASON_CACHE[date_key] = fallback
-                return fallback
-
-        except Exception as e:
-            logger.warning("Error querying OpenAI for season (%s); using fallback.", e)
-            fallback = cls._get_fallback_season(target_date)
-            _SEASON_CACHE[date_key] = fallback
-            return fallback
+    async def get_current_season(cls, for_date: str | None = None) -> Dict[str, Any]:
+        target = datetime.date.fromisoformat(for_date) if for_date else datetime.date.today()
+        return cls.season_for(target)

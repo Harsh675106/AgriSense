@@ -9,6 +9,7 @@ import {
   Wind,
 } from "lucide-react";
 import ApiService from "../../services/api";
+import { getCachedAt, getCachedMoistureResult } from "../../utils/analysisCache";
 import { useFieldContext } from "../../layouts/DashboardLayout";
 import WeatherHeader from "../../components/Weather/WeatherHeader";
 import CurrentWeatherHero from "../../components/Weather/CurrentWeatherHero";
@@ -29,7 +30,7 @@ type DetailTab = "today" | "week" | "farm" | "sky";
 const DETAIL_TABS: { key: DetailTab; label: string; icon: React.FC<{ size?: number }> }[] = [
   { key: "today", label: "Next 24 hours", icon: Clock },
   { key: "week", label: "Next 10 days", icon: CalendarDays },
-  { key: "farm", label: "Irrigation and soil", icon: Sprout },
+  { key: "farm", label: "Rain, evaporation and soil", icon: Sprout },
   { key: "sky", label: "Wind, sun and air", icon: Wind },
 ];
 
@@ -62,6 +63,16 @@ export const WeatherPage: React.FC = () => {
   const currentLat = selectedFieldData?.latitude || DEFAULT_LAT;
   const currentLon = selectedFieldData?.longitude || DEFAULT_LON;
   const currentFieldId = selectedFieldData?.field_id || activeFieldId || null;
+
+  // Irrigation advice is shown only from this field's own FAO-56 analysis, if one was run
+  const cachedMoisture = currentFieldId ? getCachedMoistureResult(currentFieldId) : null;
+  const fieldIrrigation = cachedMoisture?.irrigation?.headline
+    ? {
+        headline: cachedMoisture.irrigation.headline,
+        status: cachedMoisture.irrigation.status,
+        analysedAt: currentFieldId ? getCachedAt("moisture", currentFieldId) : null,
+      }
+    : null;
 
   // Each request gets an id; only the latest one may update the page, so a slow response
   // for a previously selected field can't overwrite the current field's forecast.
@@ -152,6 +163,7 @@ export const WeatherPage: React.FC = () => {
         onSelectField={handleSelectField}
         onRefresh={() => fetchForecast(true)}
         isRefreshing={isRefreshing}
+        isDefaultLocation={!selectedFieldData}
       />
 
       {/* 1. Today: current conditions + what it means for the field */}
@@ -159,8 +171,10 @@ export const WeatherPage: React.FC = () => {
         <CurrentWeatherHero current={forecast.current} />
         <TodayAdvice
           summary={forecast.today_summary}
-          outlook={forecast.irrigation_outlook}
+          outlook={forecast.water_outlook}
           alerts={forecast.alerts}
+          hasField={Boolean(currentFieldId)}
+          fieldIrrigation={fieldIrrigation}
         />
       </div>
 
@@ -192,7 +206,7 @@ export const WeatherPage: React.FC = () => {
           {tab === "week" && <DailyForecastPanel daily={forecast.daily} />}
           {tab === "farm" && (
             <>
-              <IrrigationOutlookPanel outlook={forecast.irrigation_outlook} />
+              <IrrigationOutlookPanel outlook={forecast.water_outlook} />
               <AgriculturalWeatherPanel agricultural={forecast.agricultural} />
             </>
           )}
@@ -213,11 +227,16 @@ export const WeatherPage: React.FC = () => {
         <div className="weather-footer-item">
           <Cpu size={14} />
           <span>
-            Forecast engine: <strong>Open-Meteo API</strong> · Model: <strong>ECMWF IFS HRES (0.1° / 0.25°)</strong>
+            Forecast: <strong>Open-Meteo</strong> · Model: <strong>{forecast.metadata.primary_model}</strong>
           </span>
         </div>
         <div className="weather-footer-meta">
-          <span>Grid: {forecast.location.latitude.toFixed(4)}°N, {forecast.location.longitude.toFixed(4)}°E</span>
+          <span>
+            Model grid point:{" "}
+            {typeof forecast.metadata?.latitude === "number" && typeof forecast.metadata?.longitude === "number"
+              ? `${forecast.metadata.latitude.toFixed(2)}°N, ${forecast.metadata.longitude.toFixed(2)}°E`
+              : "—"}
+          </span>
           <span>Timezone: {forecast.metadata.timezone_abbreviation} (UTC+05:30)</span>
         </div>
       </footer>

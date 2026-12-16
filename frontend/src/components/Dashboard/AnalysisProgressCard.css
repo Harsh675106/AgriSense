@@ -123,3 +123,17 @@
   .analysis-progress-header { flex-wrap: wrap; }
   .analysis-percentage-badge { order: -1; margin-left: auto; }
 }
+
+/* Indeterminate bar: the server does not report progress, so no percentage is shown */
+.analysis-bar-fill--indeterminate {
+  width: 35%;
+  animation: analysis-indeterminate 1.6s ease-in-out infinite;
+}
+@keyframes analysis-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.analysis-step-item.is-listed .step-icon-wrap { color: var(--brand); }
+@media (prefers-reduced-motion: reduce) {
+  .analysis-bar-fill--indeterminate { animation: none; width: 100%; opacity: 0.5; }
+}

@@ -25,10 +25,8 @@ async def get_weather_forecast(
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_user),
 ) -> WeatherResponse:
-    """
-    Get comprehensive Open-Meteo ECMWF IFS HRES forecast with agricultural,
-    atmospheric, solar, wind, and irrigation intelligence.
-    """
+    """Open-Meteo forecast (ECMWF IFS 0.25°, or best match if ECMWF is unavailable) with
+    agricultural, solar, wind and atmospheric details. Missing values are null, never defaults."""
     location_meta = {}
 
     # If field_id is supplied, enrich response with field database context

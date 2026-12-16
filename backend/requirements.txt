@@ -15,7 +15,6 @@ shapely>=2.0.3
 python-multipart>=0.0.9
 email-validator>=2.1.0
 earthengine-api
-scikit-learn
 numpy
 cachetools
 pillow>=10.0.0

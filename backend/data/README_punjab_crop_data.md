@@ -1,7 +1,9 @@
 # Punjab crop structure data (official statistics)
 
-Retrieved 15 Nov 2026. These files replace the synthetic `punjab_gee_5000_advanced_records.csv`
-as the regional crop signal in crop analysis. That synthetic file is kept, but the analysis no longer calls it.
+Retrieved 15 Nov 2026. These are the only crop statistics used by crop analysis
+(`app/services/crop/crop_type.py`): a crop cycle's probability is the district's crop share for the
+cycle's season (the prior) times the satellite evidence from the field, normalised (Bayes' rule).
+The synthetic `punjab_gee_5000_advanced_records.csv` that came before them was deleted in Dec 2026.
 
 | File | What it is |
 |---|---|
@@ -106,8 +108,9 @@ The 2024-25 cotton figure is the DES Final Estimate. The state Agriculture Depar
 - Malerkotla is merged into Sangrur. The district polygons predate Malerkotla, and this keeps the 10-year series on one boundary.
 - Fields stored per label:
   - `share_10yr_mean`
-  - `share_recent_3yr`: the mean for 2022-23 to 2024-25. **Crop fusion uses this one.**
+  - `share_recent_3yr`: the mean for 2022-23 to 2024-25. **Crop analysis uses this one as the prior.**
   - `trend_pp_per_year`: OLS slope in percentage points per year.
   - `share_by_year`
-- A `Punjab` entry holds state-level shares. It is used when a field is more than about 5 km outside every district polygon.
+- A `Punjab` entry holds state-level shares, for reference only. A field within about 5 km of a district polygon uses
+  that district; a field farther away is outside Punjab, and the app refuses it instead of using state shares.
 - **Caveat:** shares are of APY-reported area only. Because of the gaps above, `Other Crop` is understated.

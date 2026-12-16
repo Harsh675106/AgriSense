@@ -10,19 +10,20 @@ import {
   CartesianGrid,
 } from "recharts";
 import { AXIS_LINE, AXIS_TICK, GRID, LINE_CURSOR, TOOLTIP_LABEL_STYLE, TOOLTIP_STYLE } from "./chartTheme";
+import { isNum, show } from "./fmt";
 
 interface WindPanelProps {
   wind: {
-    speed_kmh: number;
-    direction_degrees: number;
+    speed_kmh: number | null;
+    direction_degrees: number | null;
     cardinal_direction: string;
-    gusts_kmh: number;
+    gusts_kmh: number | null;
     wind_scale_description: string;
     hourly_trend: Array<{
       time: string;
-      speed: number;
-      gusts: number;
-      direction: number;
+      speed: number | null;
+      gusts: number | null;
+      direction: number | null;
     }>;
   };
 }
@@ -50,32 +51,34 @@ export const WindPanel: React.FC<WindPanelProps> = ({ wind }) => {
           <span className="compass-cardinal compass-e">E</span>
           <span className="compass-cardinal compass-w">W</span>
 
-          <div
-            className="compass-arrow-needle"
-            style={{ transform: `rotate(${wind.direction_degrees}deg)` }}
-          >
-            <div className="needle-north" />
-            <div className="needle-south" />
-            <div className="needle-center-dot" />
-          </div>
+          {isNum(wind.direction_degrees) && (
+            <div
+              className="compass-arrow-needle"
+              style={{ transform: `rotate(${wind.direction_degrees}deg)` }}
+            >
+              <div className="needle-north" />
+              <div className="needle-south" />
+              <div className="needle-center-dot" />
+            </div>
+          )}
         </div>
 
         {/* Wind statistics */}
         <div>
           <div className="weather-big-value">
-            {wind.speed_kmh} <small className="weather-unit">km/h</small>
+            {show(wind.speed_kmh)} <small className="weather-unit">km/h</small>
           </div>
 
           <div className="wind-summary-meta">
             <span className="location-chip">
               <Compass size={12} />
-              {wind.cardinal_direction} ({wind.direction_degrees}°)
+              {show(wind.cardinal_direction)} ({show(wind.direction_degrees)}°)
             </span>
-            <span>{wind.wind_scale_description}</span>
+            <span>{show(wind.wind_scale_description)}</span>
           </div>
 
           <div className="wind-gusts">
-            Peak gusts: <strong>{wind.gusts_kmh} km/h</strong>
+            Peak gusts: <strong>{show(wind.gusts_kmh)} km/h</strong>
           </div>
         </div>
       </div>

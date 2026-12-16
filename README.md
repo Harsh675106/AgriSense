@@ -7,9 +7,13 @@ This repository is no longer a simple Phase 1 prototype. It contains the current
 - user authentication and protected access
 - field drawing and geometry validation
 - spatial persistence in PostGIS
-- crop classification using satellite observations
-- moisture stress analysis based on vegetation and thermal indicators
+- crop identification from satellite crop cycles and official district statistics, confirmed by the farmer
+- growth stage from the PAU crop calendar adjusted for temperature (growing degree days)
+- crop water stress compared with the field's own past years
+- FAO-56 irrigation advice from a root-zone water balance
 - weather intelligence and agronomic forecasting
+
+Coverage: fields in Punjab, India. Fields elsewhere are refused with a clear message.
 - field history and dashboard navigation
 
 ---
@@ -23,12 +27,15 @@ The app currently implements a multi-stage agricultural workflow:
    - user selects a location or draws a field polygon on a map
    - geometry is validated and saved to the database
 
-2. Crop Analysis
-   - saved field geometry is used for crop-type classification
-   - growth-stage detection is computed from crop temporal behavior
+2. Crop & Growth Stage
+   - cleaned Sentinel-2 series (Cloud Score+ and SCL masks, same-day tiles merged, haze dips flagged) split into crop cycles
+   - crop probability = district crop share (DES/UPAg) x satellite evidence; the farmer confirms crop and sowing date
+   - growth stage from the PAU stage table at temperature-adjusted days since sowing, plus the FAO-56 stage
 
-3. Moisture Analysis
-   - moisture stress score and trend indicators are generated for the field
+3. Water & Irrigation
+   - water stress: NDMI percentile against the same weeks in earlier years (US Drought Monitor classes), VCI/TCI/VHI,
+     and root-zone depletion once the last irrigation is known
+   - FAO-56 water balance (Kc x ET0, soil water from OpenLandMap) gives the next irrigation date and amount; paddy follows PAU ponding rules
 
 4. Weather Intelligence
    - the current field or default Punjab coordinates are used to fetch weather forecasts
@@ -44,7 +51,7 @@ The app currently implements a multi-stage agricultural workflow:
 crop/
 ├── backend/                       # FastAPI application
 │   ├── app/
-│   │   ├── api/                   # Route modules: auth, fields, crop, moisture, weather, analysis
+│   │   ├── api/                   # Route modules: auth, fields, analysis, weather, bhoonidhi
 │   │   ├── core/                  # config, database, security, startup settings
 │   │   ├── models/                # SQLAlchemy models for users, fields, analysis results
 │   │   ├── schemas/               # Pydantic request/response schemas
@@ -122,23 +129,25 @@ Data and analysis services
 - persistence of geometry into PostGIS
 - unique field IDs generated per user record
 
-### Crop analysis stage
-- uses saved field geometry as the area of interest
-- reads Sentinel-2 and Sentinel-1 inputs
-- computes crop classification and growth-stage indicators
-- stores analysis results in the database cache
-- exposes crop summary to the frontend dashboard
+### Crop and growth stage
+- 8 months of Sentinel-2 for the field (10 m inward edge buffer), cleaned and smoothed
+- crop cycles: green-up (sowing estimate), emergence, peak and harvest; current and previous crop
+- crop type with an honest basis: district statistics only, satellite signs + statistics, or confirmed by the farmer
+- growth stage and FAO-56 stage, with the evidence behind them
+- canopy map of the latest clear image (dense / sparse canopy, bare soil, water)
 
-### Moisture stress analysis
-- ingest multi-date optical metrics and SAR features
-- calculates stress score and stress classification
-- generates stress map and trend timeline
-- uses Landsat LST when available for thermal indicators
+### Water stress and irrigation
+- only assessed when there is a crop canopy; harvested or bare fields are reported as such
+- indicators relative to the field's own same-period history (2019 to last year)
+- root-zone water balance from the farmer's last irrigation date and method
+- irrigation date, net and gross depth (mm) and litres for the field; without the last irrigation date only crop water use is shown
+- missing data is reported as "not available", never replaced by a default
 
 ### Weather intelligence
 - forecast dashboard for current field coordinates
 - current conditions, hourly forecast, daily outlook, and agronomic summary
-- irrigation outlook, solar, wind, atmospheric details
+- rain and reference evapotranspiration for the next 48/72 hours, solar, wind, atmospheric details
+- missing values are shown as "—"; the model actually used (ECMWF IFS 0.25° or best match) is labelled
 - weather alerts and field-aware location metadata
 
 ### Dashboard and history
@@ -174,20 +183,20 @@ Authentication
 - POST /api/auth/change-password
 
 Fields
-- POST /api/fields/validate
+- POST /api/fields/validate (also refuses fields outside Punjab)
+- POST /api/fields/verify-ai
 - POST /api/fields
 - GET /api/fields
 - GET /api/fields/{field_id}
 - PUT /api/fields/{field_id}
+- PATCH /api/fields/{field_id}/farm-info (confirmed crop, sowing date, irrigation method, last irrigation date)
 - DELETE /api/fields/{field_id}
 
-Crop and moisture analysis
-- POST /api/crop/classify
-- POST /api/moisture/analyze
-
-Analysis wrapper routes
+Analysis (each takes `{"field_id": ...}`)
 - POST /api/analysis/crop
-- POST /api/analysis/moisture
+- POST /api/analysis/moisture (includes irrigation)
+- POST /api/analysis/irrigation
+- GET /api/analysis/current-season (Punjab cropping calendar)
 
 Weather
 - GET /api/weather/forecast
@@ -216,11 +225,11 @@ Stores the validated field boundary and its metadata:
 - perimeter_m
 - latitude, longitude
 - village, district, state, country, postal_code
+- confirmed_crop, sowing_date, irrigation_method, last_irrigation_date, farm_info_updated_at (entered by the farmer)
 - created_at, updated_at
 
 ### analysis_results
-Stores crop and stress analysis outputs keyed by field and date window.
-Fields include crop, growth stage, stress score, stress class, time series, stress map, classification map, and model version.
+Older table for stored analysis outputs. The current analysis endpoints do not write it; results are cached in the browser for 24 hours.
 
 ---
 
@@ -291,8 +300,11 @@ ACCESS_TOKEN_EXPIRE_MINUTES=10080
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/agrisense"
 CORS_ORIGINS=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000", "http://127.0.0.1:3000"]
 GEE_PROJECT_ID="your-gee-project-id"
-GEE_CROP_TRAINING_ASSET="your-training-asset-path"
-CROP_TRAINING_CSV_PATH="/path/to/training.csv"
+GEE_SERVICE_ACCOUNT_KEY_FILE="secrets/gee-service-account.json"   # or GEE_SERVICE_ACCOUNT_KEY_JSON
+GEE_S2_CLOUD_SCORE_THRESHOLD=0.60
+GEE_S2_MIN_VALID_COVERAGE_PCT=50
+GEE_S1_MIN_VALID_COVERAGE_PCT=50
+OPENAI_API_KEY="needed to save fields (AI farmland check)"
 BHOONIDHI_USER_ID="your-bhoonidhi-user"
 BHOONIDHI_PASSWORD="your-bhoonidhi-password"
 ```
@@ -316,10 +328,10 @@ VITE_API_BASE_URL=http://localhost:8000/api
 6. Validate the field geometry and confirm it
 7. Save the field to the database
 8. Select the saved field from history or active context
-9. Run crop analysis
-10. Run moisture stress analysis
-11. Review weather insights for that field
-12. Continue to irrigation planning based on the combined signals
+9. Run Crop & Growth Stage, then confirm the crop and sowing date
+10. Run Water & Irrigation and enter the irrigation method and last irrigation date
+11. Follow the irrigation date and amount; re-run after each irrigation or heavy rain
+12. Review weather insights for that field
 
 ---
 
@@ -359,6 +371,7 @@ Field validation includes checks for:
 - ensure the FastAPI backend is running on port 8000
 
 ### Crop or moisture analysis failures
+- the field must be in Punjab, India
 - verify valid GEE credentials and configured datasets
 - verify Bhoonidhi access configuration if relevant
 - check backend logs for external service exceptions

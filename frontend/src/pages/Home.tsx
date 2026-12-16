@@ -130,7 +130,7 @@ const Home: React.FC = () => {
     {
       n: 2,
       title: "Identify the crop",
-      text: "Satellite phenology reveals the crop, sowing date and growth stage.",
+      text: "Crop cycle and district statistics suggest the crop; confirm it for an exact growth stage.",
       icon: Wheat,
       done: cropDone,
       enabled: Boolean(activeFieldId),
@@ -139,7 +139,7 @@ const Home: React.FC = () => {
     {
       n: 3,
       title: "Check moisture stress",
-      text: "A 0–100 score from canopy moisture, radar and surface temperature.",
+      text: "Water stress against your field's past years, and when to irrigate.",
       icon: Droplets,
       done: moistureDone,
       enabled: moistureOpen,

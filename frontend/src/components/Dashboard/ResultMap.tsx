@@ -3,51 +3,22 @@ import L from "leaflet";
 import { MapContainer, Polygon, TileLayer, GeoJSON, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import MapAutoResize from "./MapAutoResize";
+import { CANOPY_COLORS, NO_DATA_COLOR, RELATIVE_MOISTURE_COLORS, featureColor } from "../../utils/mapClasses";
+import type { OverlayMode } from "../../utils/mapClasses";
+import { SegmentedBar } from "../Analysis/Visuals";
+
+/** Light classes get dark text inside the share bar. */
+const DARK_INK = new Set(["Sparse canopy", "Similar to field average", "Drier than field average"]);
 
 interface ResultMapProps {
   geometry: any;
   overlay: any;
-  mode: "crop" | "moisture";
-  stressLevel?: string;
-  stressScore?: number;
-  crop?: string | null;
+  mode: OverlayMode;
 }
 
-const fixedCropColors: Record<string, string> = {
-  Paddy: "#10b981",
-  "Paddy/Rice": "#10b981",
-  Wheat: "#eab308",
-  Cotton: "#06b6d4",
-  Maize: "#f97316",
-  "Bare Soil": "#78350f",
-  Water: "#3b82f6",
-  "Non-Crop": "#6b7280",
-  "Other Crop": "#a855f7",
-};
-const cropPalette = ["#a855f7", "#ec4899", "#f97316", "#14b8a6", "#6366f1", "#84cc16", "#0ea5e9", "#e11d48"];
-const cropColor = (crop?: string | null) => {
-  if (!crop) return "#10b981";
-  if (fixedCropColors[crop]) return fixedCropColors[crop];
-  const hash = [...crop].reduce((value, character) => ((value * 31) + character.charCodeAt(0)) >>> 0, 0);
-  return cropPalette[hash % cropPalette.length];
-};
-
-const stressColor = (stress?: string, score?: number) => {
-  if (score !== undefined && score !== null && !isNaN(score)) {
-    if (score < 20) return "#3b82f6"; // No Stress (Blue)
-    if (score < 40) return "#22c55e"; // Low Stress (Green)
-    if (score < 60) return "#eab308"; // Moderate Stress (Yellow)
-    if (score < 80) return "#f97316"; // High Stress (Orange)
-    return "#ef4444"; // Severe Stress (Red)
-  }
-  const colorMap: Record<string, string> = {
-    "No Stress": "#3b82f6",
-    "Low Stress": "#22c55e",
-    "Moderate Stress": "#eab308",
-    "High Stress": "#f97316",
-    "Severe Stress": "#ef4444",
-  };
-  return colorMap[stress || ""] || "#22c55e";
+const TITLES: Record<OverlayMode, { title: string; kicker: string }> = {
+  canopy: { title: "Canopy map", kicker: "Latest clear Sentinel-2 image" },
+  moisture: { title: "Leaf water within the field", kicker: "Compared with the field's own average" },
 };
 
 // Re-fits only when the field itself changes. The MapContainer opens at the field's
@@ -65,7 +36,7 @@ const FitFieldBounds: React.FC<{ bounds: L.LatLngBounds | null }> = ({ bounds })
   return null;
 };
 
-const ResultMap: React.FC<ResultMapProps> = ({ geometry, overlay, mode, stressLevel, stressScore, crop }) => {
+const ResultMap: React.FC<ResultMapProps> = ({ geometry, overlay, mode }) => {
   const positions = useMemo<[number, number][]>(
     () => (geometry?.coordinates?.[0] || []).map((point: number[]) => [point[1], point[0]] as [number, number]),
     [geometry],
@@ -80,19 +51,30 @@ const ResultMap: React.FC<ResultMapProps> = ({ geometry, overlay, mode, stressLe
     return [30.901, 75.8573];
   }, [positions]);
 
-  const fieldColor = mode === "crop"
-    ? cropColor(crop)
-    : stressColor(stressLevel, stressScore);
+  const features = overlay?.features || [];
+  const legend = mode === "canopy" ? CANOPY_COLORS : RELATIVE_MOISTURE_COLORS;
+  const counts = useMemo(() => {
+    const out: Record<string, number> = {};
+    features.forEach((f: any) => {
+      const key = mode === "canopy" ? f?.properties?.class : f?.properties?.relative_class;
+      if (key) out[key] = (out[key] || 0) + 1;
+    });
+    return out;
+  }, [features, mode]);
+  const { title, kicker } = TITLES[mode];
 
   return (
     <div className="result-map-card">
       <div className="result-map-heading">
         <div>
-          <span className="result-map-kicker">Satellite overlay</span>
-          <h3>{mode === "crop" ? "Crop map" : "Stress map"}</h3>
+          <span className="result-map-kicker">
+            {kicker}
+            {overlay?.image_date ? ` · ${overlay.image_date}` : ""}
+          </span>
+          <h3>{title}</h3>
         </div>
-        <span className={`result-map-badge ${overlay?.features?.length ? "is-ready" : "is-ready"}`}>
-          {overlay?.features?.length ? `${overlay.features.length} pixels` : (stressLevel || crop || "Field region")}
+        <span className="result-map-badge is-ready">
+          {features.length ? `${features.length} pixels (10 m)` : "No map"}
         </span>
       </div>
       <div className="result-map-viewport">
@@ -117,45 +99,42 @@ const ResultMap: React.FC<ResultMapProps> = ({ geometry, overlay, mode, stressLe
           {positions.length > 2 && (
             <Polygon
               positions={positions}
-              pathOptions={{
-                color: fieldColor,
-                weight: 2.5,
-                fillColor: fieldColor,
-                fillOpacity: overlay?.features?.length > 0 ? 0.3 : 0.65
-              }}
+              pathOptions={{ color: "#ffffff", weight: 2, fillOpacity: features.length ? 0 : 0.15, fillColor: NO_DATA_COLOR }}
             />
           )}
-          {overlay?.features?.length > 0 && (
+          {features.length > 0 && (
             <GeoJSON
-              key={`${mode}-${overlay.features.length}`}
+              key={`${mode}-${overlay?.image_date}-${features.length}`}
               data={overlay}
               style={(feature: any) => {
-                const color = mode === "crop"
-                  ? cropColor(feature?.properties?.crop)
-                  : stressColor(feature?.properties?.stress_class, feature?.properties?.stress_score);
-                return {
-                  color,
-                  fillColor: color,
-                  fillOpacity: 0.86,
-                  weight: 0.7,
-                };
-              }}
-              pointToLayer={(feature: any, latlng: L.LatLng) => {
-                const color = mode === "crop"
-                  ? cropColor(feature?.properties?.crop)
-                  : stressColor(feature?.properties?.stress_class, feature?.properties?.stress_score);
-                return L.circle(latlng, {
-                  radius: 7,
-                  color,
-                  fillColor: color,
-                  fillOpacity: 0.88,
-                  weight: 1,
-                });
+                const color = featureColor(mode, feature?.properties);
+                return { color, fillColor: color, fillOpacity: 0.85, weight: 0.5 };
               }}
             />
           )}
         </MapContainer>
       </div>
+      <div className="result-map-legend">
+        {features.length ? (
+          <SegmentedBar
+            label={mode === "canopy" ? "Share of the field by canopy class" : "Share of the field by leaf water"}
+            parts={Object.entries(legend).map(([label, color]) => ({
+              label,
+              value: counts[label] || 0,
+              color,
+              ink: DARK_INK.has(label) ? "#051f20" : "#ffffff",
+            }))}
+          />
+        ) : (
+          Object.entries(legend).map(([label, color]) => (
+            <span key={label} className="result-map-legend-item">
+              <i style={{ backgroundColor: color }} />
+              {label}
+            </span>
+          ))
+        )}
+      </div>
+      {!features.length && overlay?.message && <p className="result-map-note">{overlay.message}</p>}
     </div>
   );
 };

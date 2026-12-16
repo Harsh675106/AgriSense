@@ -19,25 +19,27 @@ import {
 } from "recharts";
 import WeatherIcon from "./WeatherIcon";
 import { AXIS_LINE, AXIS_TICK, BAR_CURSOR, GRID, LINE_CURSOR } from "./chartTheme";
+import { show } from "./fmt";
 
 interface HourlyItem {
   time: string;
   hour_label: string;
-  temperature: number;
-  apparent_temperature: number;
-  relative_humidity: number;
-  precipitation_probability: number;
-  precipitation: number;
-  rain: number;
-  showers: number;
-  wind_speed: number;
+  is_day?: boolean | null;
+  temperature: number | null;
+  apparent_temperature: number | null;
+  relative_humidity: number | null;
+  precipitation_probability: number | null;
+  precipitation: number | null;
+  rain: number | null;
+  showers: number | null;
+  wind_speed: number | null;
   wind_direction_cardinal: string;
-  cloud_cover: number;
-  condition: {
+  cloud_cover: number | null;
+  condition?: {
     label: string;
     description: string;
     icon_type: string;
-    is_day: boolean;
+    is_day?: boolean | null;
   };
 }
 
@@ -57,7 +59,7 @@ export const HourlyForecastPanel: React.FC<HourlyForecastPanelProps> = ({ hourly
     rainMm: h.precipitation,
     humidity: h.relative_humidity,
     wind: h.wind_speed,
-    condition: h.condition.label,
+    condition: h.condition?.label ?? "—",
   }));
 
   const CustomTooltip = ({ active, payload, label }: any) => {
@@ -138,16 +140,16 @@ export const HourlyForecastPanel: React.FC<HourlyForecastPanelProps> = ({ hourly
       <div className="hourly-cards-scroll-container">
         {hourly.slice(0, 24).map((h) => (
           <div key={h.time} className="hourly-card-item">
-            <span className="hourly-time">{h.hour_label}</span>
+            <span className="hourly-time">{show(h.hour_label)}</span>
             <WeatherIcon
-              iconType={h.condition.icon_type}
-              isDay={h.condition.is_day}
+              iconType={h.condition?.icon_type ?? "cloudy"}
+              isDay={h.is_day ?? h.condition?.is_day ?? true}
               size={24}
             />
-            <span className="hourly-temp">{h.temperature}°C</span>
+            <span className="hourly-temp">{show(h.temperature)}°C</span>
             <span className="hourly-rain-badge">
               <CloudRain size={11} />
-              {h.precipitation_probability}%
+              {show(h.precipitation_probability)}%
             </span>
           </div>
         ))}

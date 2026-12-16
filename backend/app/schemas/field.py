@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field as PydanticField
 from typing import List, Literal, Optional, Dict, Any
-from datetime import datetime
+from datetime import date, datetime
 
 class GeoJSONPolygon(BaseModel):
     type: Literal["Polygon"]
@@ -59,6 +59,11 @@ class FieldResponse(BaseModel):
     country: Optional[str] = None
     postal_code: Optional[str] = None
     geometry: Dict[str, Any]  # GeoJSON representation
+    confirmed_crop: Optional[str] = None
+    sowing_date: Optional[date] = None
+    irrigation_method: Optional[str] = None
+    last_irrigation_date: Optional[date] = None
+    farm_info_updated_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 
@@ -81,3 +86,11 @@ class FieldAIVerificationResponse(BaseModel):
     details: Optional[Dict[str, Any]] = None
 
 
+
+
+class FarmInfoUpdate(BaseModel):
+    """Farmer-entered details. Send a field to change it; send null to clear it; leave it out to keep it."""
+    confirmed_crop: Optional[str] = None
+    sowing_date: Optional[date] = None
+    irrigation_method: Optional[Literal["flood", "sprinkler", "drip"]] = None
+    last_irrigation_date: Optional[date] = None

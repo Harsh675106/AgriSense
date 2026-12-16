@@ -24,39 +24,40 @@ import "./Landing.css";
 
 const FLOW = [
   { icon: MapPinned, title: "Field mapped", text: "Search, use GPS or draw. AI confirms it's farmland." },
-  { icon: Satellite, title: "Satellites read", text: "120 days of Sentinel and Landsat imagery, analysed." },
-  { icon: Sprout, title: "Answers ready", text: "Crop, growth stage and a 0–100 water stress score." },
+  { icon: Satellite, title: "Satellites read", text: "8 months of cloud-masked Sentinel-2 images, plus the same weeks in past years." },
+  { icon: Sprout, title: "Answers ready", text: "Crop with its basis, growth stage, water stress and the next irrigation." },
 ];
 
 const FEATURES = [
-  { icon: Wheat, tone: "amber", title: "Crop classification", text: "Phenology rules and ground-truth data vote on what's growing, with a confidence score you can read." },
-  { icon: Sprout, tone: "mint", title: "Growth stage and sowing date", text: "See the estimated sowing date, days since sowing and the stage the crop is in now." },
-  { icon: Droplets, tone: "sky", title: "Water stress score", text: "Canopy moisture, vegetation condition, radar and surface temperature, combined into one number." },
-  { icon: Layers, tone: "mint", title: "10 m pixel maps", text: "Crop and stress overlays drawn on your field, so you can spot the dry corner, not just the average." },
-  { icon: CloudSun, tone: "sky", title: "Field-level weather", text: "Hourly and 10-day ECMWF forecast, evapotranspiration and an irrigation outlook for your coordinates." },
+  { icon: Wheat, tone: "amber", title: "Crop identification", text: "Official district crop statistics and the field's own crop cycle give a probability with its basis. You confirm the crop." },
+  { icon: Sprout, tone: "mint", title: "Growth stage and sowing date", text: "Your sowing date (or the satellite green-up date), adjusted for this season's temperatures, gives the stage now and the next one." },
+  { icon: Droplets, tone: "sky", title: "Crop water stress", text: "Leaf water and greenness compared with your field in the same weeks of past years, and a soil water balance from your last irrigation." },
+  { icon: Layers, tone: "mint", title: "10 m pixel maps", text: "Canopy and leaf-water maps of your field, so you can spot the dry corner, not just the average." },
+  { icon: CloudSun, tone: "sky", title: "Irrigation date and amount", text: "FAO-56 crop water use with the 7-day forecast: when to irrigate and how many millimetres, for your crop and soil." },
   { icon: History, tone: "amber", title: "Field library", text: "Every field you map is saved. Re-open it any time and run the analysis again." },
 ];
 
 const STEPS = [
   { icon: MapPinned, title: "Draw your field", text: "Search your village or use GPS, then trace the boundary on satellite imagery. AgriSense checks it's farmland before saving." },
-  { icon: Satellite, title: "Satellites scan it", text: "Sentinel-2 optical, Sentinel-1 radar and Landsat thermal images from the last 120 days are pulled for exactly that boundary." },
-  { icon: ClipboardList, title: "Read the report", text: "The crop, its growth stage and a 0–100 water stress score, with charts and a pixel map when you want the detail." },
-  { icon: CalendarCheck, title: "Act on time", text: "Use the field forecast and irrigation outlook to plan water, spraying and field work for the week ahead." },
+  { icon: Satellite, title: "Satellites scan it", text: "Sentinel-2 images from the last 8 months and from the same weeks in earlier years are read for exactly that boundary. Clouds, haze and the field edge are left out." },
+  { icon: ClipboardList, title: "Confirm and read", text: "Confirm the crop and sowing date. The report shows the growth stage, water stress and how each result was reached." },
+  { icon: CalendarCheck, title: "Act on time", text: "Enter your last irrigation to get the date and amount of the next one, and use the forecast to plan spraying and field work." },
 ];
 
+// Leaf-water percentile against the field's own past years (US Drought Monitor percentile classes)
 const STRESS_SCALE = [
-  { label: "No stress", range: "< 20", color: "#3b82f6" },
-  { label: "Low", range: "20–40", color: "#22c55e" },
-  { label: "Moderate", range: "40–60", color: "#eab308" },
-  { label: "High", range: "60–80", color: "#f97316" },
-  { label: "Severe", range: "≥ 80", color: "#ef4444" },
+  { label: "No stress", range: "≥ 30th", color: "#2563eb" },
+  { label: "Low", range: "20–30th", color: "#16a34a" },
+  { label: "Moderate", range: "10–20th", color: "#ca8a04" },
+  { label: "High", range: "5–10th", color: "#ea580c" },
+  { label: "Severe", range: "< 5th", color: "#dc2626" },
 ];
 
-const WEIGHTS = [
-  { k: "NDMI", label: "Canopy water", v: 40 },
-  { k: "VCI", label: "Vegetation condition", v: 30 },
-  { k: "NDWI", label: "Surface water", v: 15 },
-  { k: "SAR", label: "Radar backscatter", v: 15 },
+const SIGNALS = [
+  { k: "Root zone", label: "FAO-56 soil water balance since your last irrigation. Decides when you have entered it." },
+  { k: "NDMI", label: "Leaf water compared with the same weeks in past years (percentile)." },
+  { k: "VCI", label: "Greenness within the field's own range for this time of year." },
+  { k: "TCI / VHI", label: "Landsat surface temperature against past years, combined with VCI." },
 ];
 
 const Landing: React.FC = () => {
@@ -266,23 +267,21 @@ const Landing: React.FC = () => {
         <div className="lp-container lp-science">
           <div>
             <span className="lp-pill lp-pill--left"><Radar size={14} /> The science</span>
-            <h2>One water stress score, <em>five signals</em></h2>
+            <h2>Water stress, <em>compared with your own field</em></h2>
             <p>
-              Each signal carries a weight. If one is missing, the rest are re-weighted so you still get a score.
-              When land-surface temperature is available it joins at 20%.
+              Each signal compares the crop with the same field in the same weeks of earlier years. A missing signal is
+              shown as missing, never filled in. Bare or harvested fields are not reported as stressed.
             </p>
             <ul className="lp-weights">
-              {WEIGHTS.map((w) => (
+              {SIGNALS.map((w) => (
                 <li key={w.k}>
                   <span><strong>{w.k}</strong> {w.label}</span>
-                  <span className="lp-weight-bar"><i style={{ width: `${w.v * 2.5}%` }} /></span>
-                  <strong>{w.v}%</strong>
                 </li>
               ))}
             </ul>
           </div>
           <div className="lp-card">
-            <h3>Stress classes</h3>
+            <h3>Stress classes (leaf-water percentile)</h3>
             <div className="lp-scale">
               {STRESS_SCALE.map((s) => (
                 <span key={s.label} style={{ background: s.color }} />
@@ -298,8 +297,8 @@ const Landing: React.FC = () => {
             </ul>
             <div className="lp-stats">
               <div><strong>10 m</strong><span>pixel size</span></div>
-              <div><strong>120</strong><span>days of imagery</span></div>
-              <div><strong>7</strong><span>vegetation indices</span></div>
+              <div><strong>8</strong><span>months of imagery</span></div>
+              <div><strong>2019+</strong><span>baseline years</span></div>
             </div>
           </div>
         </div>
@@ -321,7 +320,7 @@ const Landing: React.FC = () => {
             <span className="lp-brand-mark"><LeafMark size={15} /></span>
             agrisense
           </span>
-          <p>Satellite data: Copernicus Sentinel-1/2 and USGS Landsat via Google Earth Engine. Weather: ECMWF.</p>
+          <p>Satellite data: Copernicus Sentinel-1/2 and USGS Landsat via Google Earth Engine. Weather: ECMWF IFS via Open-Meteo. Crop statistics: DES / UPAg, Government of India. Soil: OpenLandMap. Currently for fields in Punjab, India.</p>
         </div>
       </footer>
     </div>

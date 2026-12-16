@@ -323,7 +323,8 @@ class FieldAIVerificationService:
 
             return FieldAIVerificationResponse(
                 is_field=is_agricultural,
-                confidence=round(confidence if is_agricultural else max(confidence, water_prob, urban_prob, 0.8), 2),
+                # The model's own confidence in its land-type answer; not raised or lowered here.
+                confidence=round(confidence, 2),
                 land_type=primary_land_type,
                 reason=reason or ("The region corresponds to agricultural farmland." if is_agricultural else "The selected region is not an agricultural field."),
                 user_friendly_category=user_friendly_cat,

@@ -1,78 +1,142 @@
-const CROP_KEY = "agrisense_crop_result";
-const MOISTURE_KEY = "agrisense_moisture_result";
+/**
+ * Saved analysis results, one entry per field and kind.
+ *
+ * A result is used only while it is fresh (24 hours) and was made with the field's current farm
+ * information (crop, sowing date, irrigation). Older or mismatched results are dropped, so the
+ * page never shows another field's result or one made before the farmer changed the farm details.
+ */
+const STORE_KEY = "agrisense_analysis_v2";
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const LEGACY_KEYS = ["agrisense_crop_result", "agrisense_moisture_result"];
 
-interface CachedAnalysis<T> {
-  fieldId: string;
-  result: T;
+type Kind = "crop" | "moisture";
+
+interface Entry {
+  result: any;
   cachedAt: string;
+  farmVersion: string | null;
 }
 
-function readCache<T>(key: string, fieldId: string): T | null {
+type Store = Record<string, Partial<Record<Kind, Entry>>>;
+
+// Results saved by older versions of the app may belong to another field: remove them.
+LEGACY_KEYS.forEach((key) => {
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-
-    const parsed = JSON.parse(raw) as CachedAnalysis<T> | T;
-    if (parsed && typeof parsed === "object" && "fieldId" in parsed && "result" in parsed) {
-      return parsed.fieldId === fieldId ? parsed.result : null;
-    }
-
-    return parsed as T;
-  } catch {
     localStorage.removeItem(key);
-    return null;
+  } catch {
+    /* storage unavailable */
+  }
+});
+
+function readStore(): Store {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    localStorage.removeItem(STORE_KEY);
+    return {};
   }
 }
 
-function writeCache<T>(key: string, fieldId: string, result: T): void {
-  const payload: CachedAnalysis<T> = {
-    fieldId,
-    result,
-    cachedAt: new Date().toISOString(),
-  };
-  localStorage.setItem(key, JSON.stringify(payload));
+function writeStore(store: Store): void {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(store));
+  } catch {
+    // Storage full: keep only this write's field
+    const ids = Object.keys(store);
+    const last = ids[ids.length - 1];
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(last ? { [last]: store[last] } : {}));
+    } catch {
+      /* give up silently; results are simply not saved */
+    }
+  }
 }
 
-export function getCachedCropResult(fieldId: string): any | null {
-  return readCache<any>(CROP_KEY, fieldId);
+/**
+ * The farm details a result depends on. The crop result depends on the confirmed crop and sowing
+ * date; the moisture and irrigation result also on the irrigation method and last irrigation.
+ */
+export function farmVersion(kind: Kind, field: any): string {
+  const parts = [field?.confirmed_crop, field?.sowing_date];
+  if (kind === "moisture") parts.push(field?.irrigation_method, field?.last_irrigation_date);
+  return parts.map((v) => v ?? "").join("|");
 }
 
-export function setCachedCropResult(fieldId: string, result: any): void {
-  writeCache(CROP_KEY, fieldId, result);
+function savedFieldVersion(kind: Kind, fieldId: string): string | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem("agrisense_selected_field") || "null");
+    if (saved?.field_id === fieldId) return farmVersion(kind, saved);
+  } catch {
+    /* ignore */
+  }
+  return null;
 }
 
-export function getCachedMoistureResult(fieldId: string): any | null {
-  return readCache<any>(MOISTURE_KEY, fieldId);
+function readEntry(kind: Kind, fieldId: string, farmVersionArg?: string | null): Entry | null {
+  const store = readStore();
+  const entry = store[fieldId]?.[kind];
+  if (!entry) return null;
+  const version = farmVersionArg === undefined ? savedFieldVersion(kind, fieldId) : farmVersionArg;
+  const expired = Date.now() - new Date(entry.cachedAt).getTime() > MAX_AGE_MS;
+  // A version of null means the field's details are unknown here (another field is active): keep the entry
+  if (expired || (version !== null && (entry.farmVersion ?? null) !== version)) {
+    delete store[fieldId]![kind];
+    if (!Object.keys(store[fieldId]!).length) delete store[fieldId];
+    writeStore(store);
+    return null;
+  }
+  return entry;
 }
 
-export function setCachedMoistureResult(fieldId: string, result: any): void {
-  writeCache(MOISTURE_KEY, fieldId, result);
+function writeEntry(kind: Kind, fieldId: string, result: any, farmVersion: string | null): void {
+  const store = readStore();
+  store[fieldId] = { ...(store[fieldId] || {}), [kind]: { result, cachedAt: new Date().toISOString(), farmVersion } };
+  writeStore(store);
+}
+
+export function getCachedCropResult(fieldId: string, farmVersion?: string | null): any | null {
+  return readEntry("crop", fieldId, farmVersion)?.result ?? null;
+}
+
+export function setCachedCropResult(fieldId: string, result: any, farmVersion: string | null): void {
+  writeEntry("crop", fieldId, result, farmVersion);
+}
+
+export function getCachedMoistureResult(fieldId: string, farmVersion?: string | null): any | null {
+  return readEntry("moisture", fieldId, farmVersion)?.result ?? null;
+}
+
+export function setCachedMoistureResult(fieldId: string, result: any, farmVersion: string | null): void {
+  writeEntry("moisture", fieldId, result, farmVersion);
+}
+
+export function getCachedAt(kind: Kind, fieldId: string): string | null {
+  return readEntry(kind, fieldId)?.cachedAt ?? null;
 }
 
 export function hasCachedCropResult(fieldId: string): boolean {
-  return getCachedCropResult(fieldId) !== null;
+  return readEntry("crop", fieldId) !== null;
 }
 
 export function hasCachedMoistureResult(fieldId: string): boolean {
-  return getCachedMoistureResult(fieldId) !== null;
+  return readEntry("moisture", fieldId) !== null;
 }
 
 export function clearAnalysisCacheForField(fieldId: string): void {
-  [CROP_KEY, MOISTURE_KEY].forEach((key) => {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (parsed?.fieldId === fieldId) {
-        localStorage.removeItem(key);
-      }
-    } catch {
-      localStorage.removeItem(key);
-    }
-  });
+  const store = readStore();
+  if (store[fieldId]) {
+    delete store[fieldId];
+    writeStore(store);
+  }
 }
 
-// Analyses take minutes. Runs in progress are shared per key so that leaving the page and
+export function clearAllAnalysisCache(): void {
+  localStorage.removeItem(STORE_KEY);
+}
+
+// Analyses take a while. Runs in progress are shared per key so that leaving the page and
 // coming back joins the running request instead of starting a second one.
 const inflightRuns = new Map<string, Promise<unknown>>();
 
@@ -82,10 +146,4 @@ export function shareInflightRun<T>(key: string, start: () => Promise<T>): Promi
   const run = start().finally(() => inflightRuns.delete(key));
   inflightRuns.set(key, run);
   return run;
-}
-
-// The result cache holds a single field. A run the user walked away from must not
-// overwrite the cached result of the field they switched to.
-export function isActiveField(fieldId: string): boolean {
-  return localStorage.getItem("agrisense_active_field_id") === fieldId;
 }

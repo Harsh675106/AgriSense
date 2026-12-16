@@ -1,13 +1,13 @@
-import React, { useEffect, useState } from "react";
-import { AlertTriangle, Loader2, MapPin } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, MapPin, RefreshCw } from "lucide-react";
 import { useFieldContext } from "../layouts/DashboardLayout";
 import ApiService from "../services/api";
 import MoistureStress from "./DashboardSections/MoistureStress";
-import { mapMoistureAnalysisToStressData } from "../utils/analysisMappers";
 import {
-  getCachedCropResult,
+  clearAnalysisCacheForField,
+  farmVersion,
+  getCachedAt,
   getCachedMoistureResult,
-  isActiveField,
   setCachedMoistureResult,
   shareInflightRun,
 } from "../utils/analysisCache";
@@ -20,75 +20,56 @@ const MoistureAnalysisPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<any | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [runToken, setRunToken] = useState(0);
+
+  const version = selectedFieldData ? farmVersion("moisture", selectedFieldData) : null;
 
   useEffect(() => {
     if (!activeFieldId || !selectedFieldData) {
-      setError("A valid field and crop context are required before soil moisture analysis can begin.");
       setResult(null);
       return;
     }
-
-    const cachedMoisture = getCachedMoistureResult(activeFieldId);
-    if (cachedMoisture) {
-      setResult(cachedMoisture);
+    const fieldId = activeFieldId;
+    const cached = getCachedMoistureResult(fieldId, version);
+    if (cached) {
+      setResult(cached);
+      setCachedAt(getCachedAt("moisture", fieldId));
       setError(null);
       return;
     }
 
-    // Set on unmount / field change so a finished run doesn't update a page that moved on.
     let cancelled = false;
-    const fieldId = activeFieldId;
-
-    const run = async () => {
-      const cropResult = getCachedCropResult(fieldId);
-      if (!cropResult) {
-        setError("Stage 2 crop results were not found. Please run crop analysis first.");
-        setResult(null);
-        return;
-      }
-
-      try {
-        setLoading(true);
-        setError(null);
-        const response = await shareInflightRun(`moisture:${fieldId}`, async () => {
-          const res = await ApiService.analyzeMoistureStage(
-            selectedFieldData.field_id,
-            selectedFieldData.geometry,
-            cropResult.cropPrediction?.label,
-            cropResult.growthStage?.stage,
-          );
-          if (isActiveField(fieldId)) {
-            setCachedMoistureResult(fieldId, res);
-          }
-          return res;
-        });
+    setLoading(true);
+    setError(null);
+    shareInflightRun(`moisture:${fieldId}:${version}`, async () => {
+      const res = await ApiService.analyzeMoistureStage(fieldId);
+      setCachedMoistureResult(fieldId, res, version);
+      return res;
+    })
+      .then((response) => {
         if (cancelled) return;
         setResult(response);
-      } catch (err: any) {
+        setCachedAt(new Date().toISOString());
+      })
+      .catch((err: any) => {
         if (cancelled) return;
         setError(err?.message || "Moisture analysis failed.");
         setResult(null);
-      } finally {
+      })
+      .finally(() => {
         if (!cancelled) setLoading(false);
-      }
-    };
-
-    run();
+      });
     return () => {
       cancelled = true;
     };
-  }, [activeFieldId, selectedFieldData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFieldId, version, runToken]);
 
-  if (loading) {
-    return (
-      <StagePageWrapper stageId="moisture">
-        <AnalysisProgressCard
-          type="moisture"
-          fieldName={selectedFieldData?.field_name || activeFieldId}
-        />
-      </StagePageWrapper>
-    );
-  }
+  const rerun = useCallback(() => {
+    if (activeFieldId) clearAnalysisCacheForField(activeFieldId);
+    setRunToken((t) => t + 1);
+  }, [activeFieldId]);
 
   if (!activeFieldId || !selectedFieldData) {
     return (
@@ -97,38 +78,33 @@ const MoistureAnalysisPage: React.FC = () => {
           <MapPin size={32} className="analysis-empty-icon" />
           <div>
             <h4>No field selected</h4>
-            <p>
-              Select a registered field from History or complete Area Selection to run moisture
-              stress analysis.
-            </p>
+            <p>Select a registered field from History or complete Area Selection first.</p>
           </div>
         </div>
       </StagePageWrapper>
     );
   }
 
-  if (error) {
+  if (loading) {
+    return (
+      <StagePageWrapper stageId="moisture">
+        <AnalysisProgressCard type="moisture" fieldName={selectedFieldData?.field_name || activeFieldId} />
+      </StagePageWrapper>
+    );
+  }
+
+  if (error || !result) {
     return (
       <StagePageWrapper stageId="moisture">
         <div className="analysis-error-card">
           <AlertTriangle size={24} className="analysis-error-icon" />
           <div className="analysis-error-content">
-            <h4>Moisture analysis failed</h4>
-            <p>{error}</p>
-          </div>
-        </div>
-      </StagePageWrapper>
-    );
-  }
-
-  if (!result) {
-    return (
-      <StagePageWrapper stageId="moisture">
-        <div className="analysis-loading-card">
-          <Loader2 size={28} className="analysis-loading-spinner" />
-          <div>
-            <h4>Preparing moisture analysis</h4>
-            <p>Loading analysis data…</p>
+            <h4>Water stress analysis could not be completed</h4>
+            <p>{error || "No result."}</p>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={rerun}>
+              <RefreshCw size={14} />
+              <span>Try again</span>
+            </button>
           </div>
         </div>
       </StagePageWrapper>
@@ -137,7 +113,7 @@ const MoistureAnalysisPage: React.FC = () => {
 
   return (
     <StagePageWrapper stageId="moisture">
-      <MoistureStress data={mapMoistureAnalysisToStressData(result, selectedFieldData.field_id)} />
+      <MoistureStress result={result} cachedAt={cachedAt} onRerun={rerun} />
     </StagePageWrapper>
   );
 };

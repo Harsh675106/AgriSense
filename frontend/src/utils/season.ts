@@ -57,15 +57,16 @@ const CALENDAR: Record<SeasonType, { start: [number, number]; end: [number, numb
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+// Same calendar as the backend (season_service.py): Kharif Jun-Oct, Rabi Nov-Mar, Apr-May "Rabi harvest / Zaid".
 function inferType(text: string | undefined, today: Date): SeasonType {
   const t = (text || "").toLowerCase();
+  if (t.includes("zaid") || t.includes("zayed")) return "Zaid";
   if (t.includes("rabi")) return "Rabi";
   if (t.includes("kharif")) return "Kharif";
-  if (t.includes("zaid") || t.includes("zayed")) return "Zaid";
   const m = today.getMonth();
-  if (m >= 9 || m <= 3) return "Rabi";
-  if (m >= 5 && m <= 8) return "Kharif";
-  return "Zaid";
+  if (m >= 5 && m <= 9) return "Kharif";
+  if (m === 3 || m === 4) return "Zaid";
+  return "Rabi";
 }
 
 export function getSeasonWindow(seasonText?: string, today: Date = new Date()): SeasonWindow {

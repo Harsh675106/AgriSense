@@ -1,214 +1,159 @@
-import ee
-import os
-import json
-import time
+"""Sentinel-1 GRD (IW, VV+VH) field backscatter time series.
+
+Backscatter is averaged over the field in linear power and converted back to dB (averaging dB
+values directly biases the mean low). The orbit direction and relative orbit are kept, because
+backscatter differs between viewing geometries; comparisons should use the same relative orbit.
+"""
+from __future__ import annotations
+
 import hashlib
-from collections import Counter
-from typing import Dict, Any, List
+import json
+import math
+import os
+import time
+from collections import Counter, defaultdict
+from typing import Any, Dict, List
+
+import ee
+
 from app.services.gee.gee_service import gee_get_info, is_gee_ready, log_terminal
 
-MIN_VALID_COVERAGE_PCT = float(os.getenv("GEE_S1_MIN_VALID_COVERAGE_PCT", "10"))
+MIN_VALID_COVERAGE_PCT = float(os.getenv("GEE_S1_MIN_VALID_COVERAGE_PCT", "50"))
 
-# In-memory S1 observation cache with TTL
 _S1_CACHE: Dict[str, tuple[float, Dict[str, Any]]] = {}
-CACHE_TTL_SECONDS = 600  # 10 minutes
+CACHE_TTL_SECONDS = 1800
 
 
-def _get_s1_cache_key(geometry_geojson: Dict[str, Any], start_date: str, end_date: str) -> str:
+def _cache_key(geometry_geojson: Dict[str, Any], start_date: str, end_date: str) -> str:
     geom_str = json.dumps(geometry_geojson, sort_keys=True)
-    return hashlib.sha256(f"s1_{geom_str}_{start_date}_{end_date}".encode()).hexdigest()
+    return hashlib.sha256(f"s1_{geom_str}_{start_date}_{end_date}_{MIN_VALID_COVERAGE_PCT}".encode()).hexdigest()
 
 
-def calculate_s1_features(image: ee.Image) -> ee.Image:
-    """
-    Calculates SAR ratio and difference for Sentinel-1.
-    Note: Sentinel-1 values in GRD are in decibels (dB).
-    Linear ratio = 10^((VV - VH) / 10)
-    dB difference = VV - VH
-    """
-    vv = image.select('VV')
-    vh = image.select('VH')
-    diff = vv.subtract(vh).rename('VV_VH_diff')
-    ratio = image.expression(
-        '10 ** ((VV - VH) / 10)',
-        {
-            'VV': vv,
-            'VH': vh
-        }
-    ).rename('VV_VH_ratio')
-    return image.addBands(diff).addBands(ratio)
+def _to_db(linear: float | None) -> float | None:
+    if linear is None or linear <= 0:
+        return None
+    return round(10.0 * math.log10(linear), 2)
 
 
-def get_s1_time_series(geometry_geojson: Dict[str, Any], start_date: str, end_date: str) -> List[Dict[str, Any]]:
-    """
-    Queries Sentinel-1 GRD SAR data for the geometry and time frame.
-    Separates/normalizes ascending/descending orbits by calculating temporal statistics.
-    Returns a list of S1 observations.
-    """
-    return get_s1_time_series_with_metadata(geometry_geojson, start_date, end_date)["observations"]
-
-
-def get_s1_time_series_with_metadata(
-    geometry_geojson: Dict[str, Any], start_date: str, end_date: str
-) -> Dict[str, Any]:
-    """Return S1 temporal features, AOI coverage, and per-scene diagnostics with caching and terminal logging."""
+def get_s1_time_series_with_metadata(geometry_geojson: Dict[str, Any], start_date: str, end_date: str) -> Dict[str, Any]:
     if not is_gee_ready():
         raise RuntimeError("Google Earth Engine is not initialized or authenticated.")
 
-    cache_key = _get_s1_cache_key(geometry_geojson, start_date, end_date)
-    cached_entry = _S1_CACHE.get(cache_key)
-    if cached_entry:
-        timestamp, cached_result = cached_entry
-        if time.time() - timestamp < CACHE_TTL_SECONDS:
-            log_terminal("GEE Sentinel-1 (Cached)", f"Reused {len(cached_result['observations'])} SAR observations for window {start_date} to {end_date}")
-            return cached_result
+    key = _cache_key(geometry_geojson, start_date, end_date)
+    cached = _S1_CACHE.get(key)
+    if cached and time.time() - cached[0] < CACHE_TTL_SECONDS:
+        log_terminal("GEE Sentinel-1 (cached)", f"{len(cached[1]['observations'])} observations, {start_date} to {end_date}")
+        return cached[1]
 
-    log_terminal("GEE Sentinel-1", f"Querying COPERNICUS/S1_GRD IW (VV/VH) for window {start_date} to {end_date}...")
-
+    log_terminal("GEE Sentinel-1", f"Querying COPERNICUS/S1_GRD IW VV+VH for {start_date} to {end_date}...")
     geom = ee.Geometry(geometry_geojson)
     aoi_area = geom.area(1)
-    
-    s1_col = (ee.ImageCollection("COPERNICUS/S1_GRD")
-              .filterBounds(geom).filterDate(start_date, end_date)
-              .filter(ee.Filter.eq('instrumentMode', 'IW'))
-              .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV'))
-              .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VH')))
+    collection = (
+        ee.ImageCollection("COPERNICUS/S1_GRD")
+        .filterBounds(geom)
+        .filterDate(start_date, end_date)
+        .filter(ee.Filter.eq("instrumentMode", "IW"))
+        .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VV"))
+        .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VH"))
+    )
 
-    processed_col = s1_col.map(calculate_s1_features)
-    
     def reduce_image(image: ee.Image) -> ee.Feature:
-        date = image.date().format('YYYY-MM-dd')
-        img_id = image.id()
-        orbit = image.get('orbitProperties_pass')
-        
-        # Calculate AOI SAR backscatter means
-        stats = image.select(['VV', 'VH', 'VV_VH_ratio', 'VV_VH_diff']).reduceRegion(
-            reducer=ee.Reducer.mean(),
-            geometry=geom,
-            scale=10,
-            bestEffort=True,
-            tileScale=2,
-            maxPixels=1e9
+        linear = ee.Image(10).pow(image.select(["VV", "VH"]).divide(10)).rename(["VV_lin", "VH_lin"])
+        stats = linear.reduceRegion(
+            reducer=ee.Reducer.mean(), geometry=geom, scale=10, bestEffort=True, tileScale=2, maxPixels=1e9
         )
-        
-        # Robust AOI footprint coverage percentage
-        footprint = image.geometry()
-        inter_area = footprint.intersection(geom, 1).area(1)
-        coverage_pct = inter_area.divide(aoi_area).multiply(100.0)
-
+        coverage = image.geometry().intersection(geom, 1).area(1).divide(aoi_area).multiply(100.0)
         return ee.Feature(None, {
-            'id': img_id,
-            'date': date,
-            'orbit': orbit,
-            'stats': stats,
-            'coverage_pct': coverage_pct
+            "id": image.id(),
+            "date": image.date().format("YYYY-MM-dd"),
+            "orbit": image.get("orbitProperties_pass"),
+            "relative_orbit": image.get("relativeOrbitNumber_start"),
+            "stats": stats,
+            "coverage_pct": coverage,
         })
-        
-    batch_query = ee.Dictionary({
-        "scene_count": s1_col.size(),
-        "features": processed_col.map(reduce_image).toList(1000)
-    })
-    batch_res = gee_get_info(batch_query)
-    scene_count = int(batch_res.get("scene_count", 0))
-    if scene_count == 0:
-        log_terminal("GEE Sentinel-1", f"0 SAR scenes found in date range {start_date} to {end_date}.")
-        diagnostics = {
-            "sensor": "Sentinel-1",
-            "found": 0,
-            "accepted": 0,
-            "rejected": 0,
-            "main_rejection_reasons": ["No SAR scenes intersecting AOI in selected date window"],
-            "scene_diagnostics": []
-        }
-        return {
-            "observations": [],
-            "scene_count": 0,
-            "valid_scene_count": 0,
-            "valid_coverage_pct": 0.0,
-            "sensor_diagnostics": diagnostics
-        }
 
-    raw_features = batch_res.get("features", [])
-    observations = []
-    scene_diagnostics = []
-    rejection_reasons = []
+    batch = gee_get_info(ee.Dictionary({
+        "scene_count": collection.size(),
+        "features": collection.map(reduce_image).toList(1000),
+    }))
+    scene_count = int(batch.get("scene_count", 0) or 0)
 
-    for feat in raw_features:
-        props = feat.get('properties', {})
-        date = props.get('date')
-        img_id = props.get('id', 'unknown')
-        orbit = props.get('orbit')
-        stats = props.get('stats', {})
-        coverage_pct = float(props.get('coverage_pct', 0.0) or 0.0)
-        
-        is_valid = bool(stats and stats.get('VV') is not None and coverage_pct >= MIN_VALID_COVERAGE_PCT)
-
-        if is_valid:
-            rejection_reason = "Accepted"
-            observations.append({
-                'date': date,
-                'orbit': orbit,
-                'VV': float(stats.get('VV')),
-                'VH': float(stats.get('VH')),
-                'VV_VH_ratio': float(stats.get('VV_VH_ratio', 1.0)),
-                'VV_VH_diff': float(stats.get('VV_VH_diff', 0.0)),
-                'coverage_pct': round(coverage_pct, 1)
-            })
+    accepted: Dict[tuple, List[Dict[str, Any]]] = defaultdict(list)
+    scene_diagnostics: List[Dict[str, Any]] = []
+    reasons: List[str] = []
+    for feat in batch.get("features", []) or []:
+        props = feat.get("properties", {})
+        stats = props.get("stats") or {}
+        coverage = float(props.get("coverage_pct") or 0.0)
+        vv_lin, vh_lin = stats.get("VV_lin"), stats.get("VH_lin")
+        if coverage < MIN_VALID_COVERAGE_PCT:
+            reason = f"Image covers only {coverage:.0f}% of the field (needs {MIN_VALID_COVERAGE_PCT:.0f}%)"
+            reasons.append("Partial coverage of the field")
+        elif vv_lin is None or vh_lin is None:
+            reason = "No backscatter values over the field"
+            reasons.append(reason)
         else:
-            if coverage_pct < MIN_VALID_COVERAGE_PCT:
-                rejection_reason = f"Insufficient AOI coverage ({coverage_pct:.1f}% < {MIN_VALID_COVERAGE_PCT:.0f}%)"
-            else:
-                rejection_reason = "Null / unreadable backscatter values in AOI"
-            rejection_reasons.append(rejection_reason)
-
+            reason = "Accepted"
+            accepted[(props.get("date"), props.get("relative_orbit"), props.get("orbit"))].append(
+                {"VV_lin": float(vv_lin), "VH_lin": float(vh_lin), "coverage": coverage}
+            )
         scene_diagnostics.append({
-            "scene_id": img_id,
-            "acquisition_date": date,
-            "orbit": orbit,
-            "coverage_percentage": round(coverage_pct, 1),
-            "required_threshold": MIN_VALID_COVERAGE_PCT,
-            "accepted": is_valid,
-            "rejection_reason": rejection_reason
+            "scene_id": props.get("id", "unknown"),
+            "acquisition_date": props.get("date"),
+            "orbit": props.get("orbit"),
+            "relative_orbit": props.get("relative_orbit"),
+            "coverage_percentage": round(coverage, 1),
+            "accepted": reason == "Accepted",
+            "rejection_reason": reason,
         })
-            
-    observations.sort(key=lambda x: x['date'])
-    valid_count = len(observations)
-    rejected_count = scene_count - valid_count
 
-    reason_counts = Counter(rejection_reasons)
-    top_reasons = [f"{reason} (x{cnt})" for reason, cnt in reason_counts.most_common(3)]
+    observations: List[Dict[str, Any]] = []
+    for (day, rel_orbit, orbit), group in accepted.items():
+        # Adjacent slices of one pass can both cover the field: one acquisition, one observation.
+        weights = [g["coverage"] for g in group]
+        vv = sum(g["VV_lin"] * w for g, w in zip(group, weights)) / sum(weights)
+        vh = sum(g["VH_lin"] * w for g, w in zip(group, weights)) / sum(weights)
+        vv_db, vh_db = _to_db(vv), _to_db(vh)
+        observations.append({
+            "date": day,
+            "orbit": orbit,
+            "relative_orbit": rel_orbit,
+            "VV": vv_db,
+            "VH": vh_db,
+            "VH_VV_dB": round(vh_db - vv_db, 2) if vv_db is not None and vh_db is not None else None,
+            "coverage_pct": round(max(weights), 1),
+        })
+    observations.sort(key=lambda o: o["date"])
 
+    reason_counts = Counter(reasons)
+    accepted_scenes = sum(len(g) for g in accepted.values())
     sensor_diagnostics = {
         "sensor": "Sentinel-1",
         "found": scene_count,
-        "accepted": valid_count,
-        "rejected": rejected_count,
-        "main_rejection_reasons": top_reasons if top_reasons else ["None (all passed)"],
-        "scene_diagnostics": scene_diagnostics
+        "accepted": accepted_scenes,
+        "rejected": scene_count - accepted_scenes,
+        "observation_dates": len(observations),
+        "main_rejection_reasons": [f"{r} (x{c})" for r, c in reason_counts.most_common(3)] or ["None (all passed)"],
+        "scene_diagnostics": scene_diagnostics,
     }
-
+    result = {
+        "observations": observations,
+        "scene_count": scene_count,
+        "valid_scene_count": accepted_scenes,
+        "sensor_diagnostics": sensor_diagnostics,
+    }
     if observations:
         latest = observations[-1]
         log_terminal(
             "GEE Sentinel-1",
-            f"Retrieved {scene_count} SAR scenes -> {valid_count} valid observations ({rejected_count} rejected). "
-            f"Latest ({latest['date']}): VV={latest['VV']:.1f} dB, VH={latest['VH']:.1f} dB, Ratio={latest['VV_VH_ratio']:.2f}"
+            f"{scene_count} scenes -> {len(observations)} observations. Latest {latest['date']} "
+            f"({latest['orbit']}, orbit {latest['relative_orbit']}): VV={latest['VV']} dB, VH={latest['VH']} dB",
         )
-        result = {
-            "observations": observations,
-            "scene_count": scene_count,
-            "valid_scene_count": valid_count,
-            "valid_coverage_pct": 100.0,
-            "sensor_diagnostics": sensor_diagnostics
-        }
-        _S1_CACHE[cache_key] = (time.time(), result)
-        return result
     else:
-        log_terminal("GEE Sentinel-1", f"Found {scene_count} SAR scenes, but 0 passed coverage/quality filtering.")
-        return {
-            "observations": [],
-            "scene_count": scene_count,
-            "valid_scene_count": 0,
-            "valid_coverage_pct": 0.0,
-            "sensor_diagnostics": sensor_diagnostics
-        }
+        log_terminal("GEE Sentinel-1", f"{scene_count} scenes found, none covering enough of the field.")
+    _S1_CACHE[key] = (time.time(), result)
+    return result
+
+
+def get_s1_time_series(geometry_geojson: Dict[str, Any], start_date: str, end_date: str) -> List[Dict[str, Any]]:
+    return get_s1_time_series_with_metadata(geometry_geojson, start_date, end_date)["observations"]

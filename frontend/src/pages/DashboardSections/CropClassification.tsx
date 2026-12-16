@@ -1,260 +1,694 @@
 import React from "react";
 import {
-  LineChart,
-  Line,
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  ReferenceArea,
+  ReferenceLine,
+  ResponsiveContainer,
+  Scatter,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer
 } from "recharts";
 import {
-  Calendar,
-  Database,
-  Sprout
+  Activity,
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  History,
+  Info,
+  Layers,
+  Leaf,
+  RefreshCw,
+  Satellite,
+  Sprout,
+  Thermometer,
 } from "lucide-react";
 import { useFieldContext } from "../../layouts/DashboardLayout";
 import ResultMap from "../../components/Dashboard/ResultMap";
+import FarmInfoForm from "../../components/Dashboard/FarmInfoForm";
+import {
+  Chip,
+  CompareBars,
+  IndexScale,
+  Meter,
+  Milestones,
+  ProbabilityList,
+  StageTimeline,
+  StatTile,
+  WhyDetails,
+} from "../../components/Analysis/Visuals";
+import type { Tone } from "../../components/Analysis/Visuals";
+import {
+  CHART,
+  ChartLegend,
+  ChartTooltip,
+  DataTableDetails,
+  RingDot,
+  SERIES,
+  axisProps,
+  fmtMonth,
+  monthTicks,
+  toTs,
+  tsToIso,
+} from "../../components/Analysis/chartKit";
+import {
+  CROP_BASIS_LABELS,
+  DASH,
+  cropDisplayName,
+  fmtDate,
+  fmtDateTime,
+  fmtNum,
+  fmtPct,
+  fmtProb,
+} from "../../utils/analysisMappers";
 import "../Dashboard.css";
+import "../Analysis.css";
 
-interface CropDataProps {
-  data: {
-    crop: string | null;
-    confidence: number | null;
-    all_probabilities: Record<string, number>;
-    indices: Record<string, number>;
-    time_series: Array<{
-      date: string;
-      NDVI: number;
-      EVI: number;
-      NDMI: number;
-      NDWI: number;
-      SAVI?: number;
-      GNDVI?: number;
-    }>;
-    growth_stage: string;
-    growth_stage_confidence: number | null;
-    sowing_date?: string | null;
-    days_since_sowing?: number | null;
-    classification_map: any;
-    data_quality: string;
-    classification_status?: string;
-    message?: string;
-    legend_classes?: string[];
-    availability?: {
-      decision_policy?: string;
-    };
-  };
+interface CropClassificationProps {
+  result: any;
+  cachedAt?: string | null;
+  onRerun: () => void;
 }
 
-const CropClassification: React.FC<CropDataProps> = ({ data }) => {
-  const { setMapOverlayMode, setCropGrid, selectedFieldData } = useFieldContext();
-  const confidence = data.confidence ?? 0;
-  const hasClassification = Boolean(data.crop) && data.classification_status !== "unavailable";
-  const hasClassificationMap = Boolean(data.classification_map?.features?.length);
+const NO_CROP_TITLES: Record<string, string> = {
+  harvested: "No crop now",
+  possibly_harvested: "Possibly harvested",
+  no_crop: "No crop canopy",
+  water: "Water on the field",
+  continuous_canopy: "Long-duration canopy",
+  insufficient_data: "Not enough images",
+};
+
+const CYCLE_STATUS: Record<string, { label: string; tone: Tone }> = {
+  growing: { label: "Growing", tone: "success" },
+  peak: { label: "At peak canopy", tone: "success" },
+  past_peak: { label: "Past peak", tone: "brand" },
+  declining: { label: "Ripening / drying", tone: "warning" },
+  possibly_harvested: { label: "Possibly harvested", tone: "neutral" },
+  harvested: { label: "Harvested", tone: "neutral" },
+  no_crop: { label: "No crop", tone: "neutral" },
+  water: { label: "Open water", tone: "info" },
+  continuous_canopy: { label: "Long-duration canopy", tone: "brand" },
+  insufficient_data: { label: "Not determinable", tone: "neutral" },
+};
+
+const BASIS_TONE: Record<string, Tone> = {
+  farmer_confirmed: "info",
+  satellite_and_statistics: "brand",
+  district_statistics: "warning",
+};
+
+const SOWING_SHORT: Record<string, string> = {
+  farmer: "your date",
+  satellite_estimate: "satellite estimate, ±10 days",
+};
+
+/** Phases of a crop-agnostic NDVI cycle, used when the crop or its sowing date is not known. */
+const CYCLE_PHASES = ["Emerge", "Grow", "Peak", "Ripen", "Harvest"];
+const phaseIndex = (status?: string, ageDays?: number | null) => {
+  switch (status) {
+    case "growing": return typeof ageDays === "number" && ageDays <= 30 ? 0 : 1;
+    case "peak": return 2;
+    case "past_peak":
+    case "declining": return 3;
+    case "possibly_harvested":
+    case "harvested": return 4;
+    default: return -1;
+  }
+};
+
+interface CycleBand {
+  role: "current" | "previous" | "earlier";
+  start: string | null;
+  end: string | null;
+  ongoing: boolean;
+  beganBeforeWindow: boolean;
+  season: string | null;
+  crop: string | null;
+  probability: number | null;
+  basis: string | null;
+  peakNdvi: number | null;
+}
+
+/** Crop cycles, oldest first: the backend timeline when present, otherwise current and previous. */
+function cycleBands(cycle: any, currentCrop: any): CycleBand[] {
+  const fromCycle = (c: any, role: CycleBand["role"], crop: any): CycleBand => ({
+    role,
+    start: c.start ?? c.greenup_start_date ?? c.first_green_date ?? null,
+    end: c.end ?? c.harvest_date ?? null,
+    ongoing: Boolean(c.ongoing),
+    beganBeforeWindow: Boolean(c.began_before_window),
+    season: c.season ?? null,
+    crop: crop?.label ?? c.crop?.label ?? (typeof c.crop === "string" ? c.crop : null),
+    probability: crop?.probability ?? c.probability ?? c.crop?.probability ?? null,
+    basis: crop?.basis ?? c.basis ?? c.crop?.basis ?? null,
+    peakNdvi: c.peak_ndvi ?? c.max_observed_ndvi ?? null,
+  });
+  if (Array.isArray(cycle?.timeline) && cycle.timeline.length) {
+    return cycle.timeline.map((c: any) => fromCycle(c, c.role || "earlier", null));
+  }
+  const out: CycleBand[] = [];
+  if (cycle?.previous) out.push(fromCycle(cycle.previous, "previous", null));
+  if (cycle?.current) out.push(fromCycle(cycle.current, "current", currentCrop?.label ? currentCrop : null));
+  return out;
+}
+
+const bandTitle = (b: CycleBand) => {
+  const crop = b.crop ? cropDisplayName(b.crop) : b.role === "earlier" ? "Earlier green cover" : "Crop not determined";
+  return b.season ? `${crop} · ${b.season}` : crop;
+};
+
+const daysBetween = (a: string, b: string) => Math.round((toTs(b) - toTs(a)) / 86400000);
+
+const CropClassification: React.FC<CropClassificationProps> = ({ result, cachedAt, onRerun }) => {
+  const { selectedFieldData, setMoistureGrid, setCropGrid, setMapOverlayMode } = useFieldContext();
+  const crop = result?.cropPrediction || {};
+  const cycle = result?.cropCycle || {};
+  const stage = result?.growthStage || {};
+  const indices = result?.indices || {};
+  const cover = result?.canopyCover || {};
+  const map = result?.classificationMap;
+  const current = cycle.current || null;
+  const quality: string[] = (result?.processing?.quality_checks || []).filter(Boolean);
+  const latestAge = result?.availability?.latest_image_age_days;
+  const windowStart: string | undefined = result?.processing?.requested_window?.start_date;
+  const latestDate: string | undefined = result?.latestObservation;
 
   React.useEffect(() => {
-    if (hasClassificationMap) {
-      setCropGrid(data.classification_map);
+    if (map?.features?.length) {
+      setCropGrid(map);
+      setMoistureGrid(null);
       setMapOverlayMode("crop");
     }
-  }, [hasClassificationMap, data.classification_map, setCropGrid, setMapOverlayMode]);
+  }, [map, setCropGrid, setMoistureGrid, setMapOverlayMode]);
 
-  const getCropDisplay = (crop: string | null) => {
-    if (!crop) return "Unavailable";
-    if (crop === "Paddy") return "Paddy (Rice)";
-    return crop;
-  };
+  const isPaddy = (crop.label || stage.crop) === "Paddy";
+  const sowWord = isPaddy ? "Transplanting" : "Sowing";
+  const satelliteSowing = stage.sowing_date_basis === "satellite_estimate" ? stage.sowing_date : current?.greenup_start_date;
+  const cropTitle = crop.label ? cropDisplayName(crop.label) : NO_CROP_TITLES[cycle.status] || "Not determined";
+  const cycleStatus = CYCLE_STATUS[cycle.status] || { label: cycle.status ? String(cycle.status) : DASH, tone: "neutral" as Tone };
+  const confirmed = crop.basis === "farmer_confirmed";
+  const schedule = stage.schedule || null;
+  const stageDay: number | null = typeof stage.adjusted_days === "number" ? stage.adjusted_days : typeof stage.days_since_sowing === "number" ? stage.days_since_sowing : null;
 
-  const formatPercentage = (val: number) => {
-    return `${(val * 100).toFixed(0)}%`;
-  };
+  /* ---------------- NDVI chart data on a real time axis */
+  const series = React.useMemo(
+    () =>
+      (result?.timeSeries || [])
+        .filter((row: any) => row?.date)
+        .map((row: any) => ({
+          ts: toTs(row.date),
+          date: row.date,
+          ndvi: row.outlier ? null : row.NDVI ?? null,
+          outlier: row.outlier ? row.NDVI ?? null : null,
+          smoothed: row.smoothed_ndvi ?? null,
+        })),
+    [result?.timeSeries],
+  );
+  const outlierCount = series.filter((r: any) => r.outlier !== null).length;
+  const minTs = series.length ? series[0].ts : 0;
+  const maxTs = series.length ? series[series.length - 1].ts : 0;
+  const ticks = series.length ? monthTicks(minTs, maxTs) : [];
+  const bands = cycleBands(cycle, crop);
+  const [chartWidth, setChartWidth] = React.useState(640);
 
-  // Derived indicators
-  const ndvi = data.indices?.NDVI || 0;
-  const greenCover = Math.min(99, Math.max(0, ndvi * 100));
-  const lai = Math.max(0, ndvi * 3.5);
-  const fapar = Math.max(0, ndvi * 0.95);
+  /* ---------------- milestones of the cycle on the field now (or the last one) */
+  const focus = current || cycle.previous || null;
+  const milestones = focus
+    ? [
+        { label: "Green-up", date: fmtDate(focus.greenup_start_date), state: "done" as const },
+        { label: "Emerged", date: fmtDate(focus.emergence_date), state: "done" as const },
+        { label: focus.harvest_date ? "Peak" : "Peak so far", date: fmtDate(focus.peak_date), state: "done" as const },
+        focus.harvest_date
+          ? { label: "Harvest", date: fmtDate(focus.harvest_date), state: "current" as const }
+          : { label: "Latest image", date: fmtDate(latestDate), state: "current" as const },
+      ]
+    : [];
+
+  /* ---------------- stage KPI */
+  const gdd = stage.thermal_time;
+  // Same rule as the backend's evidence text: within 3% of the normal warmth counts as on schedule
+  const nearNormal = typeof gdd?.ratio === "number" ? Math.abs(gdd.ratio - 1) < 0.03 : true;
+  const aheadDays = typeof stage.adjusted_days === "number" && typeof stage.days_since_sowing === "number"
+    ? (nearNormal ? 0 : Math.round(stage.adjusted_days - stage.days_since_sowing))
+    : null;
+
+  const probabilityItems = crop.label && typeof crop.probability === "number"
+    ? [
+        { label: cropDisplayName(crop.label), value: crop.probability },
+        ...(crop.alternatives || []).map((a: any) => ({ label: cropDisplayName(a.label), value: a.probability })),
+      ]
+    : [];
+  const satEstimate = current?.crop?.label ? current.crop : null;
+  const probabilityCaption =
+    crop.basis === "district_statistics"
+      ? `Share of ${crop.district || "the district"}'s ${crop.season || ""} crop area (official statistics). Satellite signs cannot tell young crops apart yet.`
+      : crop.basis === "satellite_and_statistics"
+        ? `District statistics updated with what the satellite saw on this field.`
+        : undefined;
+
+  const qualityTone: Tone = result?.dataQuality === "Good" ? "success" : result?.dataQuality === "Poor" ? "danger" : "warning";
 
   return (
     <div className="crop-classification-section">
-      
-      {/* Title */}
       <div className="dashboard-section-header">
         <h2 className="dashboard-section-title">
           <Sprout size={36} />
-          <span>Crop classification</span>
+          <span>Crop and growth stage</span>
         </h2>
         <p className="dashboard-section-subtitle">
-          Detected crop, growth stage and vegetation signals from the last 120 days of satellite imagery.
+          Sentinel-2 images since {fmtDate(windowStart)}, Punjab district crop statistics and the details you confirm.
         </p>
       </div>
 
+      <div className="analysis-meta-bar">
+        <span>
+          <CalendarClock size={14} /> Latest clear image <strong>{fmtDate(latestDate)}</strong>
+          {typeof latestAge === "number" ? ` · ${latestAge} day${latestAge === 1 ? "" : "s"} ago` : ""}
+        </span>
+        <span>Analysed {fmtDateTime(cachedAt || result?.analysisDate)}</span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onRerun}>
+          <RefreshCw size={14} />
+          <span>Re-run</span>
+        </button>
+      </div>
+
+      {/* ---------------- headline numbers */}
+      <div className="kpi-row">
+        <StatTile
+          label="Crop"
+          icon={<Leaf size={16} />}
+          tone={crop.label ? BASIS_TONE[crop.basis] || "brand" : "neutral"}
+          value={cropTitle}
+          sub={
+            crop.basis ? (
+              <Chip tone={BASIS_TONE[crop.basis] || "neutral"} icon={confirmed ? <CheckCircle2 size={12} /> : undefined}>
+                {CROP_BASIS_LABELS[crop.basis] || crop.basis}
+              </Chip>
+            ) : (
+              <span>{cycle.status === "harvested" ? "Last crop harvested" : "Nothing to identify"}</span>
+            )
+          }
+        >
+          {typeof crop.probability === "number" && (
+            <div className="kpi-meter">
+              <Meter value={crop.probability} label="Crop probability" />
+              <span>{fmtProb(crop.probability)} likely</span>
+            </div>
+          )}
+        </StatTile>
+
+        <StatTile
+          label="Growth stage"
+          icon={<Sprout size={16} />}
+          tone={stage.critical_stage ? "warning" : "brand"}
+          value={stage.stage || DASH}
+          sub={
+            <>
+              {stage.fao_stage && <Chip tone="neutral">FAO-56: {stage.fao_stage}</Chip>}
+              {stage.critical_stage && <Chip tone="warning">Critical for water</Chip>}
+              {!schedule && stage.method === "satellite_crop_cycle" && <span>From satellite greenness</span>}
+            </>
+          }
+        >
+          {schedule && stageDay !== null && (
+            <div className="kpi-meter">
+              <Meter value={stageDay} max={schedule.duration_days} label="Progress through the crop season" />
+              <span>Day {stage.days_since_sowing ?? Math.round(stageDay)} of ~{schedule.duration_days}</span>
+            </div>
+          )}
+        </StatTile>
+
+        <StatTile
+          label="Crop cycle"
+          icon={<Activity size={16} />}
+          tone={cycleStatus.tone}
+          value={cycleStatus.label}
+          sub={
+            current ? (
+              <>
+                {current.season && <Chip tone="brand">{current.season}</Chip>}
+                <span>Green-up {fmtDate(current.greenup_start_date)}</span>
+              </>
+            ) : cycle.previous?.harvest_date ? (
+              <span>Harvested around {fmtDate(cycle.previous.harvest_date)}</span>
+            ) : (
+              <span>{cycle.status_text || DASH}</span>
+            )
+          }
+        >
+          {current && typeof current.age_days === "number" && (
+            <span className="kpi-inline-note">{current.age_days} days since green-up</span>
+          )}
+        </StatTile>
+
+        <StatTile
+          label="Green canopy cover"
+          icon={<Layers size={16} />}
+          tone="brand"
+          value={fmtPct(cover.value)}
+          sub={<span>Estimated{cover.date ? ` · ${fmtDate(cover.date)}` : ""}</span>}
+        >
+          <div className="kpi-meter">
+            <Meter value={cover.value} label="Green canopy cover" />
+          </div>
+        </StatTile>
+      </div>
+
       <div className="dashboard-grid-container-3col">
-        
-        {/* Card 1: Detected Crop */}
-        <div className="info-card info-card-large detected-crop-card">
-          <div className="detected-crop-header-shell">
-            <span className="detected-crop-title">Detected Crop</span>
+        {/* ---------------- which crop */}
+        <div className="info-card analysis-card">
+          <div className="card-head">
+            <span className="analysis-card-kicker">Which crop is it?</span>
+            {crop.season && <Chip tone="neutral">{crop.season} season</Chip>}
           </div>
 
-          <div className="detected-crop-content">
-            <h3 className="detected-crop-value">{getCropDisplay(data.crop)}</h3>
-
-            <div className="detected-crop-metric">
-              <div
-                className="detected-crop-gauge"
-                style={{
-                  ['--progress' as any]: `${confidence * 100}`
-                }}
-              >
-                <div className="detected-crop-gauge-inner">
-                  <span>{hasClassification ? formatPercentage(confidence) : "N/A"}</span>
-                </div>
+          {confirmed ? (
+            <div className="confirmed-crop">
+              <CheckCircle2 size={22} />
+              <div>
+                <strong>{cropTitle}</strong>
+                <span>Confirmed by you{crop.confirmation?.sowing_date ? ` · ${isPaddy ? "transplanted" : "sown"} ${fmtDate(crop.confirmation.sowing_date)}` : ""}</span>
               </div>
             </div>
-
-            <div className="detected-crop-description">
-              {data.message || data.availability?.decision_policy || "Model Confidence score. Validation accuracy is currently unavailable for this custom field."}
+          ) : probabilityItems.length ? (
+            <ProbabilityList items={probabilityItems} caption={probabilityCaption} />
+          ) : (
+            <div className="empty-visual">
+              <Sprout size={22} />
+              <div>
+                <strong>{cropTitle}</strong>
+                <span>{crop.basis_text || cycle.status_text || "Crop not determined."}</span>
+              </div>
             </div>
-          </div>
+          )}
+
+          {confirmed && satEstimate && (
+            <p className="viz-caption">
+              Satellite estimate for comparison: {cropDisplayName(satEstimate.label)} {fmtProb(satEstimate.probability)}
+            </p>
+          )}
+
+          {crop.needs_confirmation && crop.label && (
+            <div className="analysis-callout">
+              <Info size={15} />
+              <span>Confirm the crop and {sowWord.toLowerCase()} date for exact stage and irrigation advice.</span>
+            </div>
+          )}
+          {crop.confirmation?.status === "stale" && crop.confirmation?.reason && (
+            <div className="analysis-callout analysis-callout--warning">
+              <AlertTriangle size={15} />
+              <span>{crop.confirmation.reason}</span>
+            </div>
+          )}
+
+          <FarmInfoForm
+            section="crop"
+            suggestedCrop={!confirmed ? crop.label : null}
+            suggestedSowingDate={satelliteSowing}
+            initiallyOpen={Boolean(crop.needs_confirmation) && !selectedFieldData?.confirmed_crop}
+          />
+
+          {(crop.basis_text && crop.label) || crop.notes?.length || crop.confirmation?.note || crop.season_basis ? (
+            <WhyDetails>
+              {crop.label && crop.basis_text && <p>{crop.basis_text}</p>}
+              <ul>
+                {crop.season_basis && <li>Season: {crop.season_basis}.</li>}
+                {(crop.notes || []).map((note: string, i: number) => <li key={i}>{note}</li>)}
+                {crop.confirmation?.note && <li>{crop.confirmation.note}</li>}
+              </ul>
+            </WhyDetails>
+          ) : null}
         </div>
 
-        {/* Spatial classification output with direct overlay */}
-        <ResultMap
-          geometry={selectedFieldData?.geometry}
-          overlay={hasClassificationMap ? data.classification_map : null}
-          mode="crop"
-          crop={data.crop}
-        />
-
-        {/* Card 2: Growth Stage */}
-        <div className="info-card info-card-large growth-stage-card">
-          <div className="growth-stage-header-shell">
-            <span className="growth-stage-title">Growth Stage</span>
+        {/* ---------------- growth stage */}
+        <div className="info-card analysis-card">
+          <div className="card-head">
+            <span className="analysis-card-kicker">Growth stage</span>
+            {typeof stage.kc === "number" && <Chip tone="neutral" title="FAO-56 crop coefficient used for water use">Kc {fmtNum(stage.kc, 2)}</Chip>}
           </div>
+          <h3 className="analysis-headline">{stage.stage || DASH}</h3>
 
-          <div className="growth-stage-content">
-            <h3 className="growth-stage-value">{data.growth_stage}</h3>
+          {schedule ? (
+            <StageTimeline schedule={schedule} day={stageDay} dayLabel={stage.days_since_sowing} startLabel={sowWord} />
+          ) : phaseIndex(cycle.status, current?.age_days) >= 0 ? (
+            <Milestones
+              items={CYCLE_PHASES.map((name, i) => {
+                const at = phaseIndex(cycle.status, current?.age_days);
+                return { label: name, state: i < at ? "done" : i === at ? "current" : "upcoming" };
+              })}
+            />
+          ) : null}
 
-            <div className="growth-stage-info">
-              <div className="growth-stage-item">
-                <span className="growth-stage-item-label">Sowing date</span>
-                <div className="growth-stage-item-value">
-                  <Calendar size={14} color="var(--primary-green)" />
-                  <span>{data.sowing_date || "—"}</span>
-                </div>
-              </div>
-              <div className="growth-stage-item">
-                <span className="growth-stage-item-label">Days since sowing</span>
-                <div className="growth-stage-item-value">
-                  <Database size={14} color="var(--primary-green)" />
-                  <span>{data.days_since_sowing != null ? `${data.days_since_sowing} days` : "—"}</span>
-                </div>
-              </div>
+          <div className="mini-facts">
+            <div>
+              <span>{sowWord} date</span>
+              <strong>{fmtDate(stage.sowing_date)}</strong>
+              {stage.sowing_date_basis && <small>{SOWING_SHORT[stage.sowing_date_basis] || stage.sowing_date_basis}</small>}
+            </div>
+            <div>
+              <span>Next stage</span>
+              <strong>{stage.next_stage?.name || DASH}</strong>
+              {typeof stage.next_stage?.in_days === "number" && <small>in about {stage.next_stage.in_days} days</small>}
             </div>
           </div>
+
+          {gdd && typeof gdd.gdd === "number" && typeof gdd.gdd_normal === "number" && (
+            <div className="analysis-subsection">
+              <div className="card-head">
+                <span className="mini-heading"><Thermometer size={13} /> Warmth since {sowWord.toLowerCase()}</span>
+                {aheadDays !== null && (
+                  <Chip tone={aheadDays === 0 ? "success" : "neutral"}>
+                    {aheadDays === 0 ? "On schedule" : aheadDays > 0 ? `${aheadDays} day${aheadDays === 1 ? "" : "s"} ahead` : `${-aheadDays} day${aheadDays === -1 ? "" : "s"} behind`}
+                  </Chip>
+                )}
+              </div>
+              <CompareBars
+                label="Growing degree days this season compared with the 10-year normal"
+                rows={[
+                  { label: "This season", value: gdd.gdd, display: `${Math.round(gdd.gdd)} °C·d`, color: SERIES.green },
+                  { label: "10-year normal", value: gdd.gdd_normal, display: `${Math.round(gdd.gdd_normal)} °C·d`, color: SERIES.grey },
+                ]}
+              />
+            </div>
+          )}
+
+          {(stage.warnings || []).map((w: string, i: number) => (
+            <div key={i} className="analysis-callout analysis-callout--warning">
+              <AlertTriangle size={15} />
+              <span>{w}</span>
+            </div>
+          ))}
+
+          {(stage.method_text || stage.evidence?.length) && (
+            <WhyDetails>
+              {stage.method_text && <p>{stage.method_text}</p>}
+              {stage.evidence?.length > 0 && (
+                <ul>{stage.evidence.map((e: string, i: number) => <li key={i}>{e}</li>)}</ul>
+              )}
+              {schedule?.source && <p>Timeline: {schedule.source}.</p>}
+            </WhyDetails>
+          )}
         </div>
 
+        <ResultMap geometry={selectedFieldData?.geometry} overlay={map} mode="canopy" />
       </div>
 
-      {/* Row 2: Vegetation Indices & NDVI Chart */}
       <div className="dashboard-grid-container-2col">
-        
-        {/* NDVI Time Series Chart */}
+        {/* ---------------- NDVI over time */}
         <div className="chart-container">
-          <div>
-            <h3 className="chart-title">NDVI over time</h3>
-            <p className="chart-subtitle">Vegetation greenness for each clear Sentinel-2 pass</p>
+          <div className="chart-head">
+            <div>
+              <h3 className="chart-title">Crop greenness over time (NDVI)</h3>
+              <p className="chart-subtitle">Each dot is a clear Sentinel-2 image; shaded spans are detected crop cycles.</p>
+            </div>
+            {outlierCount > 0 && <Chip tone="neutral">{outlierCount} hazy image{outlierCount === 1 ? "" : "s"} not used</Chip>}
           </div>
-          <div className="chart-wrapper">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.time_series}>
-                <CartesianGrid stroke="#e3e9e2" vertical={false} />
-                <XAxis dataKey="date" fontSize={11} tickLine={false} axisLine={{ stroke: "#e3e9e2" }} tick={{ fill: "#74857b" }} />
-                <YAxis domain={[0, 1.0]} fontSize={11} tickLine={false} axisLine={false} tick={{ fill: "#74857b" }} width={32} />
-                <Tooltip
-                  contentStyle={{ borderRadius: 8, border: "1px solid #e3e9e2", boxShadow: "0 6px 16px -6px rgba(17,35,26,.12)", fontSize: 12 }}
-                  labelStyle={{ color: "#43564b", fontWeight: 600 }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="NDVI"
-                  stroke="#235347"
-                  strokeWidth={2}
-                  activeDot={{ r: 5, strokeWidth: 0 }}
-                  dot={{ r: 2.5, strokeWidth: 0, fill: "#235347" }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+          <ChartLegend
+            items={[
+              { label: "Smoothed NDVI", color: SERIES.green, kind: "line" },
+              { label: "Clear image", color: SERIES.green, kind: "dot" },
+              ...(outlierCount ? [{ label: "Hazy, not used", color: SERIES.grey, kind: "dot" as const }] : []),
+              { label: "Crop cycle", color: SERIES.green, kind: "band" },
+              { label: "Crop threshold", color: CHART.reference, kind: "dash" },
+            ]}
+          />
+          <div className="chart-wrapper chart-wrapper--tall">
+            {series.length ? (
+              <ResponsiveContainer width="100%" height="100%" onResize={(w: number) => setChartWidth(w)}>
+                <ComposedChart data={series} margin={{ top: 18, right: 12, bottom: 0, left: -8 }}>
+                  <CartesianGrid stroke={CHART.grid} vertical={false} />
+                  {bands.map((b, i) => {
+                    const x1 = b.start ? Math.max(toTs(b.start), minTs) : minTs;
+                    const x2 = b.end ? Math.min(toTs(b.end), maxTs) : maxTs;
+                    if (x2 <= x1) return null;
+                    // Label only what fits in the span: full name, else the crop alone (right-aligned), else nothing
+                    const spanPx = ((x2 - x1) / (maxTs - minTs || 1)) * Math.max(0, chartWidth - 60);
+                    const fits = (text: string) => text.length * 5.8 + 10 <= spanPx;
+                    const full = bandTitle(b);
+                    const short = b.crop || b.season || "";
+                    const narrow = !fits(full);
+                    const name = !narrow ? full : fits(short) ? short : "";
+                    return (
+                      <ReferenceArea
+                        key={i}
+                        x1={x1}
+                        x2={x2}
+                        y1={0}
+                        y2={1}
+                        fill={SERIES.green}
+                        fillOpacity={b.role === "current" ? 0.1 : 0.05}
+                        stroke="none"
+                        label={{ value: name, position: narrow ? "insideTopRight" : "insideTop", fontSize: 10.5, fill: CHART.reference, offset: 6 }}
+                      />
+                    );
+                  })}
+                  <XAxis
+                    dataKey="ts"
+                    type="number"
+                    scale="time"
+                    domain={[minTs, maxTs]}
+                    ticks={ticks}
+                    tickFormatter={fmtMonth}
+                    axisLine={{ stroke: CHART.axis }}
+                    {...axisProps}
+                  />
+                  <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} axisLine={false} width={40} {...axisProps} />
+                  <ReferenceLine
+                    y={0.3}
+                    stroke={CHART.reference}
+                    strokeDasharray="5 4"
+                    strokeWidth={1.5}
+                    label={{ value: "Crop threshold 0.30", position: "insideTopLeft", fontSize: 10.5, fill: CHART.reference }}
+                  />
+                  <Tooltip
+                    cursor={{ stroke: CHART.axis, strokeWidth: 1 }}
+                    content={<ChartTooltip labelFormat={(ts) => fmtDate(tsToIso(Number(ts)))} valueFormat={(v) => v.toFixed(2)} />}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="smoothed"
+                    name="Smoothed NDVI"
+                    stroke={SERIES.green}
+                    strokeWidth={2}
+                    fill={SERIES.green}
+                    fillOpacity={0.1}
+                    connectNulls
+                    dot={false}
+                    activeDot={{ r: 4, stroke: CHART.surface, strokeWidth: 2 }}
+                    isAnimationActive={false}
+                  />
+                  <Scatter dataKey="ndvi" name="Clear image" fill={SERIES.green} shape={RingDot(SERIES.green, 3.5)} isAnimationActive={false} />
+                  <Scatter dataKey="outlier" name="Hazy, not used" fill={SERIES.grey} shape={RingDot(SERIES.grey, 3.5)} isAnimationActive={false} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="chart-empty">No clear images in this period.</div>
+            )}
           </div>
+          <DataTableDetails
+            rows={series}
+            columns={[
+              { key: "date", label: "Date", render: (r: any) => fmtDate(r.date) },
+              { key: "ndvi", label: "NDVI", render: (r: any) => fmtNum(r.ndvi ?? r.outlier, 3) },
+              { key: "smoothed", label: "Smoothed", render: (r: any) => fmtNum(r.smoothed, 3) },
+              { key: "used", label: "Used", render: (r: any) => (r.outlier !== null ? "No (haze)" : "Yes") },
+            ]}
+          />
         </div>
 
-        {/* Spectral Index cards */}
-        <div className="spectral-indices-grid">
-          
-          <div className="spectral-index-card">
-            <span className="spectral-index-label">NDVI</span>
-            <span className="spectral-index-value spectral-index-value-green">
-              {ndvi.toFixed(3)}
-            </span>
+        {/* ---------------- crop history */}
+        <div className="info-card analysis-card">
+          <div className="card-head">
+            <span className="analysis-card-kicker"><History size={13} /> Crop history on this field</span>
           </div>
-
-          <div className="spectral-index-card">
-            <span className="spectral-index-label">EVI</span>
-            <span className="spectral-index-value">
-              {(data.indices?.EVI || 0).toFixed(3)}
-            </span>
-          </div>
-
-          <div className="spectral-index-card">
-            <span className="spectral-index-label">NDMI</span>
-            <span className="spectral-index-value">
-              {(data.indices?.NDMI || 0).toFixed(3)}
-            </span>
-          </div>
-
-          <div className="spectral-index-card">
-            <span className="spectral-index-label">NDWI</span>
-            <span className="spectral-index-value">
-              {(data.indices?.NDWI || 0).toFixed(3)}
-            </span>
-          </div>
-
-          <div className="spectral-index-card spectral-full-width">
-            <span className="spectral-index-label">Data quality</span>
-            <span className={`spectral-index-value ${data.data_quality === "Good" ? "data-quality-good" : "data-quality-warning"}`}>
-              {data.data_quality} ({data.time_series?.length} Observations)
-            </span>
-          </div>
-
+          {milestones.length > 0 && <Milestones items={milestones} />}
+          {bands.length > 0 ? (
+            <ol className="cycle-list">
+              {[...bands].reverse().map((b, i) => {
+                const start = b.start;
+                const end = b.end;
+                // A cycle that began before the analysis window has an unknown length: show none rather than a partial count
+                const length = b.beganBeforeWindow
+                  ? null
+                  : start && end ? daysBetween(start, end) : start && b.ongoing && latestDate ? daysBetween(start, latestDate) : null;
+                return (
+                  <li key={i} className={`cycle-item is-${b.role}`}>
+                    <span className="cycle-dot" />
+                    <div className="cycle-body">
+                      <div className="cycle-title">
+                        <strong>{bandTitle(b)}</strong>
+                        {b.role === "current" && <Chip tone="success">Now</Chip>}
+                      </div>
+                      <span className="cycle-dates">
+                        {b.beganBeforeWindow || !start ? "Before " + fmtDate(windowStart) : fmtDate(start)}
+                        {" → "}
+                        {end ? fmtDate(end) : b.ongoing ? "growing" : DASH}
+                        {length !== null && length > 0 ? ` · ${length} days` : ""}
+                      </span>
+                      <div className="cycle-chips">
+                        {b.basis && (
+                          <Chip tone={BASIS_TONE[b.basis] || "neutral"}>
+                            {CROP_BASIS_LABELS[b.basis] || b.basis}
+                            {typeof b.probability === "number" ? ` · ${fmtProb(b.probability)}` : ""}
+                          </Chip>
+                        )}
+                        {typeof b.peakNdvi === "number" && <Chip tone="neutral">Peak NDVI {fmtNum(b.peakNdvi, 2)}</Chip>}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="analysis-text">{cycle.status_text || "No crop cycle detected in this period."}</p>
+          )}
         </div>
-
       </div>
 
-      {/* Other Field Insights */}
-      <div className="biophysical-estimations">
-        <h3 className="biophysical-title">Derived estimates <span>from NDVI</span></h3>
-        <div className="biophysical-grid">
-          
-          <div className="biophysical-item">
-            <span className="biophysical-label">Fractional Green Cover</span>
-            <strong className="biophysical-value">{greenCover.toFixed(1)}%</strong>
+      {/* ---------------- latest index values */}
+      <div className="analysis-index-row">
+        {[
+          ["NDVI", indices.NDVI, "Greenness"],
+          ["EVI", indices.EVI, "Greenness, dense crops"],
+          ["NDMI", indices.NDMI, "Leaf water"],
+          ["NDWI", indices.NDWI, "Open water (negative over crops)"],
+        ].map(([label, value, hint]) => (
+          <div key={label as string} className="spectral-index-card index-tile">
+            <div className="index-tile-head">
+              <span className="spectral-index-label">{label as string}</span>
+              <small>{hint as string}</small>
+            </div>
+            <span className="spectral-index-value">{fmtNum(value, 2)}</span>
+            <IndexScale value={value as number | null} label={label as string} />
           </div>
-
-          <div className="biophysical-item">
-            <span className="biophysical-label">Leaf Area Index (LAI)</span>
-            <strong className="biophysical-value">{lai.toFixed(2)} m²/m²</strong>
-          </div>
-
-          <div className="biophysical-item">
-            <span className="biophysical-label">FAPAR</span>
-            <strong className="biophysical-value">{fapar.toFixed(2)}</strong>
-          </div>
-
-        </div>
+        ))}
       </div>
 
+      {/* ---------------- data quality */}
+      <div className="analysis-quality">
+        <div className="card-head">
+          <h3 className="chart-title"><Satellite size={15} /> Data quality</h3>
+          <Chip tone={qualityTone}>{result?.dataQuality || DASH}</Chip>
+        </div>
+        <div className="quality-chips">
+          {typeof result?.availability?.s2_observation_count === "number" && (
+            <Chip tone="neutral">{result.availability.s2_observation_count} clear Sentinel-2 dates</Chip>
+          )}
+          {typeof latestAge === "number" && <Chip tone={latestAge > 15 ? "warning" : "neutral"}>Latest image {latestAge} day{latestAge === 1 ? "" : "s"} old</Chip>}
+          {outlierCount > 0 && <Chip tone="neutral">{outlierCount} hazy date{outlierCount === 1 ? "" : "s"} left out</Chip>}
+          {result?.processing?.analysis_geometry?.edge_buffer_m && (
+            <Chip tone="neutral">{Math.round(result.processing.analysis_geometry.edge_buffer_m)} m edge excluded</Chip>
+          )}
+        </div>
+        {quality.length > 0 && (
+          <WhyDetails title="All quality checks">
+            <ul>{quality.map((q, i) => <li key={i}>{q}</li>)}</ul>
+          </WhyDetails>
+        )}
+      </div>
     </div>
   );
 };

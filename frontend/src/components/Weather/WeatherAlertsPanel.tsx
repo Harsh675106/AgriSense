@@ -39,7 +39,7 @@ export const WeatherAlertsPanel: React.FC<WeatherAlertsPanelProps> = ({ alerts }
           </div>
           <div>
             <h3 className="weather-card-title">Active alerts ({alerts.length})</h3>
-            <span className="weather-card-subtitle">Threshold triggers computed from the ECMWF forecast</span>
+            <span className="weather-card-subtitle">Thresholds applied to the next 24 hours of the forecast</span>
           </div>
         </div>
       </div>

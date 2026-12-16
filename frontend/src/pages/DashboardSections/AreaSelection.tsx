@@ -28,29 +28,10 @@ import {
 } from "lucide-react";
 
 import ApiService from "../../services/api";
+import { canopyColor, relativeMoistureColor } from "../../utils/mapClasses";
 import MapAutoResize from "../../components/Dashboard/MapAutoResize";
 import { useFieldContext } from "../../layouts/DashboardLayout";
 import "../Dashboard.css";
-
-const getCropOverlayColor = (crop?: string) => {
-    if (crop === "Paddy") return "#10b981";
-    if (crop === "Wheat") return "#eab308";
-    if (crop === "Cotton") return "#06b6d4";
-    if (crop === "Maize") return "#f97316";
-    if (crop === "Bare Soil") return "#78350f";
-    if (crop === "Water") return "#3b82f6";
-    if (crop === "Non-Crop") return "#6b7280";
-    return "#a855f7";
-};
-
-const getStressOverlayColor = (stress?: string) => {
-    if (stress === "No Stress") return "#3b82f6";
-    if (stress === "Low Stress") return "#22c55e";
-    if (stress === "Moderate Stress") return "#eab308";
-    if (stress === "High Stress") return "#f97316";
-    if (stress === "Severe Stress") return "#ef4444";
-    return "#10b981";
-};
 
 // Fix Leaflet marker icon issues in React
 // @ts-ignore
@@ -476,8 +457,6 @@ const AreaSelection: React.FC = () => {
             setRegisteredFieldId(savedField.field_id);
             setActiveFieldId(savedField.field_id);
             setSelectedFieldData(savedField);
-            localStorage.removeItem("agrisense_crop_result");
-            localStorage.removeItem("agrisense_moisture_result");
             sessionStorage.setItem("agrisense_stage_direction", "forward");
             navigate("/crop-analysis");
         } catch (err: any) {
@@ -708,7 +687,7 @@ const AreaSelection: React.FC = () => {
                                     key={`crop-grid-${cropGrid.features?.length}`}
                                     data={cropGrid}
                                     style={(feature: any) => {
-                                        const fillColor = getCropOverlayColor(feature?.properties?.crop);
+                                        const fillColor = canopyColor(feature?.properties?.class);
                                         return {
                                             color: fillColor,
                                             fillColor,
@@ -717,7 +696,7 @@ const AreaSelection: React.FC = () => {
                                         };
                                     }}
                                     pointToLayer={(feature: any, latlng: L.LatLng) => {
-                                        const fillColor = getCropOverlayColor(feature?.properties?.crop);
+                                        const fillColor = canopyColor(feature?.properties?.class);
                                         
                                         return L.circle(latlng, {
                                             radius: 5,
@@ -736,7 +715,7 @@ const AreaSelection: React.FC = () => {
                                     key={`moisture-grid-${moistureGrid.features?.length}`}
                                     data={moistureGrid}
                                     style={(feature: any) => {
-                                        const fillColor = getStressOverlayColor(feature?.properties?.stress_class);
+                                        const fillColor = relativeMoistureColor(feature?.properties?.relative_class);
                                         return {
                                             color: fillColor,
                                             fillColor,
@@ -745,7 +724,7 @@ const AreaSelection: React.FC = () => {
                                         };
                                     }}
                                     pointToLayer={(feature: any, latlng: L.LatLng) => {
-                                        const fillColor = getStressOverlayColor(feature?.properties?.stress_class);
+                                        const fillColor = relativeMoistureColor(feature?.properties?.relative_class);
                                         
                                         return L.circle(latlng, {
                                             radius: 5,
@@ -929,9 +908,22 @@ const AreaSelection: React.FC = () => {
 
                         {aiRejectionData.reason && (
                             <div className="ai-reason-box">
-                                <strong>AI Visual Analysis:</strong>
+                                <strong>Why (AI check of the satellite image):</strong>
                                 <span>{aiRejectionData.reason}</span>
                             </div>
+                        )}
+
+                        {Array.isArray(aiRejectionData.visual_features_observed) && aiRejectionData.visual_features_observed.length > 0 && (
+                            <div className="ai-reason-box">
+                                <strong>Seen in the image:</strong>
+                                <span>{aiRejectionData.visual_features_observed.join(", ")}</span>
+                            </div>
+                        )}
+
+                        {typeof aiRejectionData.confidence === "number" && (
+                            <p className="ai-modal-desc">
+                                AI confidence: {Math.round(aiRejectionData.confidence * 100)}%. If this is farmland, redraw the boundary inside the cultivated area only.
+                            </p>
                         )}
 
                         <div className="ai-modal-actions">

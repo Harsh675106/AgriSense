@@ -18,44 +18,39 @@ import { AXIS_LINE, AXIS_TICK, BAR_CURSOR, GRID, TOOLTIP_LABEL_STYLE, TOOLTIP_ST
 interface SoilMoistureDepth {
   depth_label: string;
   depth_code: string;
-  moisture_m3m3: number;
-  moisture_percentage: number;
-  status: string;
+  moisture_m3m3: number | null;
 }
 
 interface SoilTemperatureDepth {
   depth_label: string;
-  temperature_c: number;
+  temperature_c: number | null;
 }
 
 interface AgriculturalWeatherProps {
   agricultural: {
-    et0_today_mm: number;
-    et0_weekly_total_mm: number;
-    et0_interpretation: string;
-    et0_trend: Array<{ date: string; day: string; et0: number; rain: number }>;
+    et0_today_mm: number | null;
+    et0_weekly_total_mm: number | null;
+    et0_interpretation: string | null;
+    et0_note: string;
+    et0_trend: Array<{ date: string; day: string; et0: number | null; rain: number | null }>;
     soil_moisture_levels: SoilMoistureDepth[];
+    soil_moisture_note: string;
     soil_temperatures: SoilTemperatureDepth[];
-    current_vpd_kpa: number;
-    vpd_status: string;
-    vpd_explanation: string;
-    vpd_trend: Array<{ time: string; vpd: number; temp: number }>;
+    current_vpd_kpa: number | null;
+    vpd_status: string | null;
+    vpd_explanation: string | null;
+    vpd_trend: Array<{ time: string; vpd: number | null; temp: number | null }>;
   };
 }
 
-export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ agricultural }) => {
-  const getSoilStatusColor = (status: string) => {
-    if (status.includes("Dry")) return "#ef4444";
-    if (status.includes("Moderate Deficit")) return "#f59e0b";
-    if (status.includes("Adequate")) return "#5e9c7c";
-    return "#3b82f6";
-  };
+const show = (v: number | null | undefined, unit = "") => (v === null || v === undefined ? "—" : `${v}${unit}`);
 
-  const getVpdColor = (status: string) => {
-    if (status.includes("Low")) return { bg: "#eff6ff", text: "#1e40af", border: "#cfe0fd" };
-    if (status.includes("Optimal")) return { bg: "#eef8f0", text: "#163832", border: "#c6e3cf" };
-    if (status.includes("Moderate")) return { bg: "#fffbeb", text: "#92400e", border: "#fde3a7" };
-    if (status.includes("High")) return { bg: "#fff7ed", text: "#c2410c", border: "#fed7aa" };
+export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ agricultural }) => {
+  const getVpdColor = (status: string | null) => {
+    if (!status) return { bg: "#f6faf7", text: "#6b827b", border: "#dbe8df" };
+    if (status === "Low") return { bg: "#eff6ff", text: "#1e40af", border: "#cfe0fd" };
+    if (status === "Moderate") return { bg: "#eef8f0", text: "#163832", border: "#c6e3cf" };
+    if (status === "High") return { bg: "#fff7ed", text: "#c2410c", border: "#fed7aa" };
     return { bg: "#fef2f2", text: "#991b1b", border: "#fbd0d0" };
   };
 
@@ -69,8 +64,8 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
             <Sprout size={18} />
           </div>
           <div>
-            <h3 className="weather-card-title">Crop water & soil</h3>
-            <span className="weather-card-subtitle">FAO-56 evapotranspiration, soil moisture by depth and vapour pressure deficit</span>
+            <h3 className="weather-card-title">Evaporation, soil and air</h3>
+            <span className="weather-card-subtitle">Reference evapotranspiration, model soil moisture by depth and vapour pressure deficit</span>
           </div>
         </div>
       </div>
@@ -80,18 +75,21 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
         <div className="weather-subpanel">
           <div className="weather-subpanel-head">
             <div>
-              <span className="weather-label">Reference ET₀ (FAO-56)</span>
+              <span className="weather-label">Reference evapotranspiration (ET₀) today</span>
               <div className="weather-big-value" style={{ color: "var(--brand)" }}>
-                {agricultural.et0_today_mm} <small className="weather-unit">mm/day</small>
+                {show(agricultural.et0_today_mm)} <small className="weather-unit">mm</small>
               </div>
             </div>
             <span className="location-chip location-chip--green">
-              7-day sum: {agricultural.et0_weekly_total_mm} mm
+              Next 7 days: {show(agricultural.et0_weekly_total_mm, " mm")}
             </span>
           </div>
 
-          <p className="weather-body-text" style={{ marginBottom: 14 }}>
-            {agricultural.et0_interpretation}
+          <p className="weather-body-text" style={{ marginBottom: 6 }}>
+            {agricultural.et0_interpretation || "Not available."}
+          </p>
+          <p className="weather-body-text" style={{ marginBottom: 14, fontSize: 12 }}>
+            {agricultural.et0_note}
           </p>
 
           <span className="weather-label">7-day ET₀ vs rainfall</span>
@@ -106,7 +104,7 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
                   cursor={BAR_CURSOR}
                   contentStyle={TOOLTIP_STYLE}
                   labelStyle={TOOLTIP_LABEL_STYLE}
-                  formatter={(val: any, name: any) => [`${val} mm`, name === "et0" ? "ET₀ Demand" : "Rainfall"]}
+                  formatter={(val: any, name: any) => [val === null || val === undefined ? "—" : `${val} mm`, name === "et0" ? "ET₀" : "Rain"]}
                   labelFormatter={(lbl) => `Day: ${lbl}`}
                 />
                 <Bar dataKey="et0" fill="#5e9c7c" radius={[3, 3, 0, 0]} maxBarSize={14} name="et0" />
@@ -116,8 +114,8 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
           </div>
 
           <div className="weather-legend">
-            <span><span className="weather-legend-dot" style={{ background: "#5e9c7c" }} />ET₀ demand</span>
-            <span><span className="weather-legend-dot" style={{ background: "#60a5fa" }} />Rainfall</span>
+            <span><span className="weather-legend-dot" style={{ background: "#5e9c7c" }} />ET₀</span>
+            <span><span className="weather-legend-dot" style={{ background: "#60a5fa" }} />Rain</span>
           </div>
         </div>
 
@@ -125,42 +123,26 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
         <div className="weather-subpanel">
           <div className="weather-subpanel-head">
             <div>
-              <span className="weather-label">Soil moisture profile</span>
-              <div className="card-title" style={{ marginTop: 2 }}>Volumetric water by depth</div>
+              <span className="weather-label">Soil moisture (weather model)</span>
+              <div className="card-title" style={{ marginTop: 2 }}>Volumetric water content by depth</div>
             </div>
             <Layers size={18} color="#2563eb" />
           </div>
 
           <div>
-            {agricultural.soil_moisture_levels.map((lvl) => {
-              const statusColor = getSoilStatusColor(lvl.status);
-              return (
-                <div key={lvl.depth_code} className="soil-depth-item">
-                  <div className="soil-depth-header">
-                    <span>{lvl.depth_label}</span>
-                    <span>
-                      <strong>{lvl.moisture_m3m3} m³/m³</strong> ({lvl.status})
-                    </span>
-                  </div>
-                  <div className="soil-progress-track">
-                    <div
-                      className="soil-progress-fill"
-                      style={{
-                        width: `${lvl.moisture_percentage}%`,
-                        backgroundColor: statusColor,
-                      }}
-                    />
-                  </div>
+            {agricultural.soil_moisture_levels.map((lvl) => (
+              <div key={lvl.depth_code} className="soil-depth-item">
+                <div className="soil-depth-header">
+                  <span>{lvl.depth_label}</span>
+                  <span>
+                    <strong>{lvl.moisture_m3m3 === null ? "—" : `${lvl.moisture_m3m3.toFixed(3)} m³/m³`}</strong>
+                  </span>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
 
-          <div className="weather-legend">
-            <span><span className="weather-legend-dot" style={{ background: "#5e9c7c" }} />Adequate</span>
-            <span><span className="weather-legend-dot" style={{ background: "#f59e0b" }} />Moderate deficit</span>
-            <span><span className="weather-legend-dot" style={{ background: "#ef4444" }} />Below refill</span>
-          </div>
+          <p className="weather-body-text" style={{ fontSize: 12 }}>{agricultural.soil_moisture_note}</p>
         </div>
 
         {/* VPD + soil temperatures */}
@@ -176,16 +158,16 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
               }}
             >
               <Activity size={12} />
-              {agricultural.vpd_status}
+              {agricultural.vpd_status || "—"}
             </div>
           </div>
 
           <div className="weather-big-value">
-            {agricultural.current_vpd_kpa} <small className="weather-unit">kPa</small>
+            {show(agricultural.current_vpd_kpa)} <small className="weather-unit">kPa</small>
           </div>
 
           <p className="weather-body-text" style={{ marginTop: 4 }}>
-            {agricultural.vpd_explanation}
+            {agricultural.vpd_explanation || "Not available."}
           </p>
 
           <hr className="weather-divider" />
@@ -198,7 +180,7 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
                 <Thermometer size={15} color="#d97706" />
                 <div>
                   <div className="soil-temp-label">{st.depth_label}</div>
-                  <div className="soil-temp-val">{st.temperature_c}°C</div>
+                  <div className="soil-temp-val">{show(st.temperature_c, "°C")}</div>
                 </div>
               </div>
             ))}

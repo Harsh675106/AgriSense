@@ -36,8 +36,6 @@ class Settings(BaseSettings):
     ]
 
     GEE_PROJECT_ID: str | None = None
-    GEE_CROP_TRAINING_ASSET: str | None = None
-    CROP_TRAINING_CSV_PATH: str | None = None
     BHOONIDHI_USER_ID: str | None = None
     BHOONIDHI_PASSWORD: str | None = None
     OPENAI_API_KEY: str | None = None

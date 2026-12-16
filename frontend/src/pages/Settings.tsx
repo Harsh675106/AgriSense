@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { CheckCircle, AlertCircle, LogOut } from "lucide-react";
 import ApiService from "../services/api";
+import { clearAllAnalysisCache } from "../utils/analysisCache";
 import { useFieldContext } from "../layouts/DashboardLayout";
 import { useNavigate } from "react-router-dom";
 
@@ -57,6 +58,9 @@ const Settings: React.FC = () => {
 
   const handleLogout = () => {
     ApiService.logout();
+    clearAllAnalysisCache();
+    localStorage.removeItem("agrisense_selected_field");
+    localStorage.removeItem("agrisense_active_field_id");
     navigate("/");
   };
 

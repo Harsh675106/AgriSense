@@ -65,7 +65,7 @@ def format_startup_report(gee_status: dict, bhoonidhi_status: dict) -> str:
 
     lines.append("BHOONIDHI")
     lines.append("============================================================")
-    lines.append(f"User ID: {bhoonidhi_status.get('user_id')}")
+    lines.append(f"User ID: {'set' if bhoonidhi_status.get('user_id') else 'not set'}")  # never log the account name
     lines.append(f"Authentication: {'SUCCESS' if bhoonidhi_status.get('authentication') else 'FAIL'}")
     lines.append(f"Token: {bhoonidhi_status.get('token')}")
     lines.append(f"Token Type: {bhoonidhi_status.get('token_type')}")

@@ -24,8 +24,10 @@ interface WeatherHeaderProps {
   metadata: {
     primary_model: string;
     grid_resolution: string;
+    model_note?: string | null;
     fetched_at_ist: string;
   };
+  isDefaultLocation?: boolean;
   availableFields: any[];
   onSelectField: (fieldId: string) => void;
   onRefresh: () => void;
@@ -39,6 +41,7 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
   onSelectField,
   onRefresh,
   isRefreshing,
+  isDefaultLocation,
 }) => {
   const locationParts = [
     location.village,
@@ -47,7 +50,11 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
     location.state,
   ].filter(Boolean);
 
-  const locationTitle = locationParts.length > 0 ? locationParts.join(" · ") : "Field coordinates";
+  const locationTitle = isDefaultLocation
+    ? "Ludhiana (no field selected): select a field for its own forecast"
+    : locationParts.length > 0
+      ? locationParts.join(" · ")
+      : "Field coordinates";
 
   return (
     <header className="weather-top-bar">
@@ -68,7 +75,7 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
             {location.latitude.toFixed(5)}° N, {location.longitude.toFixed(5)}° E
           </span>
 
-          {location.area_hectares && (
+          {location.area_hectares != null && (
             <span className="location-chip location-chip--green">
               <Layers size={12} />
               {location.area_hectares} ha ({location.area_acres || (location.area_hectares * 2.471).toFixed(1)} ac)
@@ -101,14 +108,15 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
             <Cpu size={13} />
             {metadata.primary_model}
           </div>
-          <span>Updated {metadata.fetched_at_ist.split(" ")[1]} IST · {metadata.grid_resolution}</span>
+          <span>Updated {metadata.fetched_at_ist.split(" ")[1]} IST · grid {metadata.grid_resolution}</span>
+          {metadata.model_note && <span>{metadata.model_note}</span>}
         </div>
 
         <button
           onClick={onRefresh}
           disabled={isRefreshing}
           className={`btn btn-secondary btn-sm weather-refresh-btn ${isRefreshing ? "is-spinning" : ""}`}
-          title="Fetch latest forecast from ECMWF model"
+          title="Fetch the latest forecast"
         >
           <RefreshCw size={14} />
           <span>{isRefreshing ? "Refreshing…" : "Refresh"}</span>

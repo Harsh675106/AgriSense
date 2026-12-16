@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import List
 from geoalchemy2.elements import WKTElement
 
@@ -18,8 +18,11 @@ from app.schemas.field import (
     FieldResponse,
     LocationResponse,
     FieldAIVerificationRequest,
-    FieldAIVerificationResponse
+    FieldAIVerificationResponse,
+    FarmInfoUpdate,
 )
+from app.services.analysis.field_state import UnsupportedRegionError, ensure_supported_region
+from app.services.crop.crop_calendar import CONFIRMABLE_CROPS, canonical_crop
 from app.services.field_validation_service import FieldValidationService
 from app.services.field_ai_verification_service import FieldAIVerificationService
 from app.services.geocoding_service import GeocodingService
@@ -66,8 +69,9 @@ async def validate_field(
     are performed without saving the field.
     """
     validation_res = FieldValidationService.validate_field(db, req.geometry)
-    
+
     if validation_res.valid:
+        _require_punjab(req.geometry)
         # Perform reverse geocoding on the centroid coordinate
         location_data = await GeocodingService.reverse_geocode(
             validation_res.centroid.latitude, 
@@ -106,7 +110,8 @@ async def create_field(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=validation_res.message
         )
-        
+    _require_punjab(req.geometry)
+
     # 2. Reverse Geocode address if not provided in the request
     location_details = req.location
     if not location_details or not location_details.country:
@@ -167,6 +172,13 @@ async def create_field(
         )
 
     return format_field_db_to_response(db_field)
+
+
+def _require_punjab(geometry) -> None:
+    try:
+        ensure_supported_region(geometry.model_dump())
+    except UnsupportedRegionError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
 
 
 def _geometry_to_wkt(geometry) -> str:
@@ -248,6 +260,51 @@ def update_field(
     db.refresh(field)
     return format_field_db_to_response(field)
 
+@router.patch("/{field_id}/farm-info", response_model=FieldResponse)
+def update_farm_info(
+    field_id: str,
+    req: FarmInfoUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Save the farmer's crop, sowing date, irrigation method and last irrigation date.
+
+    Only the keys present in the request change; a key sent as null clears that detail.
+    """
+    field = db.query(Field).filter(Field.field_id == field_id).first()
+    if not field:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Field with ID {field_id} not found.")
+    if field.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have permission to modify this field.")
+
+    changes = req.model_dump(exclude_unset=True)
+    today = datetime.now(timezone.utc).date()
+    if "confirmed_crop" in changes and changes["confirmed_crop"] is not None:
+        crop = canonical_crop(changes["confirmed_crop"])
+        if crop not in CONFIRMABLE_CROPS:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Unknown crop '{changes['confirmed_crop']}'. Choose one of: {', '.join(CONFIRMABLE_CROPS)}.",
+            )
+        changes["confirmed_crop"] = crop
+    for key, label in (("sowing_date", "Sowing date"), ("last_irrigation_date", "Last irrigation date")):
+        value = changes.get(key)
+        if value is None:
+            continue
+        if value > today:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{label} cannot be in the future.")
+        if value < today - timedelta(days=400):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{label} is more than a year ago.")
+
+    for key, value in changes.items():
+        setattr(field, key, value)
+    if changes:
+        field.farm_info_updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(field)
+    return format_field_db_to_response(field)
+
+
 @router.delete("/{field_id}", status_code=status.HTTP_200_OK)
 def delete_field(
     field_id: str,
@@ -316,6 +373,11 @@ def format_field_db_to_response(field: Field) -> FieldResponse:
         country=field.country,
         postal_code=field.postal_code,
         geometry=wkb_to_geojson(field.geometry),
+        confirmed_crop=field.confirmed_crop,
+        sowing_date=field.sowing_date,
+        irrigation_method=field.irrigation_method,
+        last_irrigation_date=field.last_irrigation_date,
+        farm_info_updated_at=field.farm_info_updated_at,
         created_at=field.created_at,
         updated_at=field.updated_at
     )

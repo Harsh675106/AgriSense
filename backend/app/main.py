@@ -3,14 +3,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from app.api.analysis_routes import router as analysis_router
 from app.api.auth import router as auth_router
 from app.api.bhoonidhi import router as bhoonidhi_router
-from app.api.crop import router as crop_router
 from app.api.fields import router as fields_router
-from app.api.moisture import router as moisture_router
 from app.api.weather import router as weather_router
 from app.core.config import settings
 from app.core.database import Base, engine
@@ -38,6 +36,30 @@ def _configure_app_logging() -> None:
 _configure_app_logging()
 
 
+# Columns added after the first release. create_all() does not alter existing tables, so they are
+# added here (only if missing), for both PostgreSQL and SQLite.
+_FIELD_COLUMNS = {
+    "confirmed_crop": "VARCHAR",
+    "sowing_date": "DATE",
+    "irrigation_method": "VARCHAR",
+    "last_irrigation_date": "DATE",
+    "farm_info_updated_at": "TIMESTAMP WITH TIME ZONE",
+}
+
+
+def _add_missing_columns() -> None:
+    existing = {col["name"] for col in inspect(engine).get_columns("fields")}
+    missing = {name: ddl for name, ddl in _FIELD_COLUMNS.items() if name not in existing}
+    if not missing:
+        return
+    with engine.begin() as conn:
+        for name, ddl in missing.items():
+            if engine.url.drivername.startswith("sqlite"):
+                ddl = "TIMESTAMP" if ddl.startswith("TIMESTAMP") else ddl
+            conn.execute(text(f"ALTER TABLE fields ADD COLUMN {name} {ddl}"))
+    logger.info("Added columns to fields: %s", ", ".join(missing))
+
+
 def init_db() -> None:
     try:
         if engine.url.drivername.startswith("postgresql"):
@@ -45,6 +67,7 @@ def init_db() -> None:
                 conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis;"))
                 conn.commit()
         Base.metadata.create_all(bind=engine)
+        _add_missing_columns()
         logger.info("Database tables initialized successfully.")
     except Exception as exc:  # noqa: BLE001
         logger.exception("Database initialization failed: %s", exc)
@@ -83,8 +106,6 @@ app.add_middleware(
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(fields_router, prefix=settings.API_V1_STR)
 app.include_router(analysis_router, prefix=settings.API_V1_STR)
-app.include_router(crop_router, prefix=settings.API_V1_STR)
-app.include_router(moisture_router, prefix=settings.API_V1_STR)
 app.include_router(bhoonidhi_router, prefix=settings.API_V1_STR)
 app.include_router(weather_router, prefix=settings.API_V1_STR)
 
@@ -94,6 +115,5 @@ def read_root():
     return {
         "status": "healthy",
         "project": settings.PROJECT_NAME,
-        "phase": "stage-2-3-redevelopment",
         "docs": "/docs",
     }
