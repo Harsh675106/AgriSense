@@ -64,8 +64,8 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
             <Sprout size={18} />
           </div>
           <div>
-            <h3 className="weather-card-title">Evaporation, soil and air</h3>
-            <span className="weather-card-subtitle">Reference evapotranspiration, model soil moisture by depth and vapour pressure deficit</span>
+            <h3 className="weather-card-title">Water loss, soil and air</h3>
+            <span className="weather-card-subtitle">How fast fields lose water, soil moisture by depth and how dry the air is</span>
           </div>
         </div>
       </div>
@@ -75,7 +75,7 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
         <div className="weather-subpanel">
           <div className="weather-subpanel-head">
             <div>
-              <span className="weather-label">Reference evapotranspiration (ET₀) today</span>
+              <span className="weather-label">Water loss today</span>
               <div className="weather-big-value" style={{ color: "var(--brand)" }}>
                 {show(agricultural.et0_today_mm)} <small className="weather-unit">mm</small>
               </div>
@@ -92,7 +92,7 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
             {agricultural.et0_note}
           </p>
 
-          <span className="weather-label">7-day ET₀ vs rainfall</span>
+          <span className="weather-label">Water loss and rain, next 7 days</span>
 
           <div className="weather-chart" style={{ height: 130, marginTop: 6 }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -104,7 +104,7 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
                   cursor={BAR_CURSOR}
                   contentStyle={TOOLTIP_STYLE}
                   labelStyle={TOOLTIP_LABEL_STYLE}
-                  formatter={(val: any, name: any) => [val === null || val === undefined ? "—" : `${val} mm`, name === "et0" ? "ET₀" : "Rain"]}
+                  formatter={(val: any, name: any) => [val === null || val === undefined ? "—" : `${val} mm`, name === "et0" ? "Water loss" : "Rain"]}
                   labelFormatter={(lbl) => `Day: ${lbl}`}
                 />
                 <Bar dataKey="et0" fill="#5e9c7c" radius={[3, 3, 0, 0]} maxBarSize={14} name="et0" />
@@ -114,7 +114,7 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
           </div>
 
           <div className="weather-legend">
-            <span><span className="weather-legend-dot" style={{ background: "#5e9c7c" }} />ET₀</span>
+            <span><span className="weather-legend-dot" style={{ background: "#5e9c7c" }} />Water loss</span>
             <span><span className="weather-legend-dot" style={{ background: "#60a5fa" }} />Rain</span>
           </div>
         </div>
@@ -123,8 +123,8 @@ export const AgriculturalWeatherPanel: React.FC<AgriculturalWeatherProps> = ({ a
         <div className="weather-subpanel">
           <div className="weather-subpanel-head">
             <div>
-              <span className="weather-label">Soil moisture (weather model)</span>
-              <div className="card-title" style={{ marginTop: 2 }}>Volumetric water content by depth</div>
+              <span className="weather-label">Soil moisture (area estimate)</span>
+              <div className="card-title" style={{ marginTop: 2 }}>Water in the soil by depth</div>
             </div>
             <Layers size={18} color="#2563eb" />
           </div>

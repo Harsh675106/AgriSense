@@ -170,7 +170,7 @@ export const DailyForecastPanel: React.FC<DailyForecastPanelProps> = ({ daily })
 
                   {day.et0_fao_sum !== null && day.et0_fao_sum !== undefined && (
                     <div>
-                      <span className="daily-detail-label">Reference ET₀</span>
+                      <span className="daily-detail-label">Water loss</span>
                       <div className="daily-detail-value" style={{ color: "var(--brand)" }}>
                         {show(day.et0_fao_sum)} mm/day
                       </div>

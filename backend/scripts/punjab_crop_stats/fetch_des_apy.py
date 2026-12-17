@@ -17,6 +17,7 @@ was written (Nov 2026); later years come from UPAg (fetch_upag_apy.py).
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -36,6 +37,9 @@ def main() -> None:
 
     def curl(args: list[str]) -> str:
         cmd = ["curl", "-sS", "-m", "420", "-A", UA, "-c", str(jar), "-b", str(jar)] + args
+        if os.name == "nt":
+            # Windows curl (schannel) refuses when the CA's revocation server is offline; the chain is still verified.
+            cmd.insert(1, "--ssl-no-revoke")
         return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
 
     page = curl([f"{BASE}/website/crops-apy-report-web"])

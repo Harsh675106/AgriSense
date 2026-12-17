@@ -115,8 +115,8 @@ class AgriculturalWeather(BaseModel):
     et0_weekly_total_mm: Optional[float] = None
     et0_interpretation: Optional[str] = None
     et0_note: str = (
-        "Reference evapotranspiration (ET₀, FAO-56 Penman-Monteith) is the water use of a short, well-watered grass. "
-        "A crop uses Kc × ET₀, where Kc depends on the crop and its growth stage."
+        "Water a well-watered field loses to the air through the soil and leaves. "
+        "A young crop uses less than this; a crop at full cover uses about the same or a little more."
     )
     et0_trend: List[dict]  # [{date, day, et0, rain}] (values may be null)
     soil_moisture_levels: List[SoilMoistureDepth]

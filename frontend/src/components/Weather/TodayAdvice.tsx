@@ -61,9 +61,9 @@ const TodayAdvice: React.FC<Props> = ({ summary, outlook, alerts = [], fieldIrri
           </div>
           <div>
             <Droplets size={16} />
-            <span>Reference ET₀, 48 h</span>
+            <span>Water loss, 48 h</span>
             <strong>{mm(outlook.et0_48h_mm)}</strong>
-            <small>grass reference, not your crop</small>
+            <small>for a well-watered field</small>
           </div>
           <div>
             <Sun size={16} />

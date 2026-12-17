@@ -23,7 +23,7 @@ import {
   Gauge,
   Info,
   RefreshCw,
-  Satellite,
+  Search,
   Sprout,
   Waves,
 } from "lucide-react";
@@ -41,7 +41,6 @@ import {
   SoilWaterGauge,
   SowingWindowPlan,
   StatTile,
-  WhyDetails,
 } from "../../components/Analysis/Visuals";
 import type { Tone } from "../../components/Analysis/Visuals";
 import {
@@ -59,16 +58,7 @@ import {
   tsToIso,
   weekTicks,
 } from "../../components/Analysis/chartKit";
-import {
-  CROP_BASIS_LABELS,
-  DASH,
-  DECIDED_BY_LABELS,
-  cropDisplayName,
-  fmtDate,
-  fmtDateTime,
-  fmtNum,
-  fmtProb,
-} from "../../utils/analysisMappers";
+import { DASH, cropDisplayName, fmtDate, fmtDateTime, fmtNum } from "../../utils/analysisMappers";
 import { STRESS_LEVEL_COLORS, STRESS_LEVELS } from "../../utils/mapClasses";
 import "../Dashboard.css";
 import "../Analysis.css";
@@ -91,6 +81,25 @@ const STATUS_VIEW: Record<string, { label: string; tone: Tone }> = {
 };
 
 const LEVEL_TONE: Tone[] = ["success", "warning", "warning", "danger", "danger"];
+
+/** The field's irrigation decision in plain words (one answer from soil water, crop stress and rain forecast). */
+const DECISION: Record<string, { label: string; tone: Tone }> = {
+  irrigation_may_be_required: { label: "Irrigate", tone: "danger" },
+  rainfall_expected_reassess: { label: "Rain expected: check before irrigating", tone: "info" },
+  field_inspection: { label: "Check the field", tone: "warning" },
+  possible_water_stress: { label: "Crop may be short of water", tone: "warning" },
+  monitor: { label: "Keep watching", tone: "neutral" },
+  no_immediate_irrigation: { label: "No irrigation needed now", tone: "success" },
+};
+
+/** Plain names for the stress indicators. */
+const INDICATOR_NAMES: Record<string, string> = {
+  ndmi_percentile: "Leaf water compared with earlier years",
+  vci: "Crop greenness compared with earlier years",
+  tci: "Crop temperature compared with earlier years",
+  vhi: "Overall crop health",
+  root_zone: "Water left in the root zone",
+};
 
 /* Class boundaries of each indicator, as used by the backend (US Drought Monitor percentiles; Kogan indices). */
 const PERCENTILE_BANDS = [
@@ -141,12 +150,26 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
   const plan: any[] = irrigation.first_irrigation_by_sowing_date || [];
   const firstIrr = irrigation.first_irrigation;
   // Without the last irrigation date the advice is "water use only", unless the young crop's first irrigation is the news
+  const advisory = irrigation.advisory || null;
+  const advView = advisory ? DECISION[advisory.category] : null;
+  const balanceStatus = ["irrigate_now", "irrigate_soon", "not_needed", "paddy_ponding", "sowing_period", "no_crop"].includes(irrigation.status);
+  // One decision: the young crop's first irrigation, else the soil water answer (unless rain or crop stress changes it), else the field check
   const view =
     firstIrr && irrigation.status === "water_use_only"
       ? firstIrr.state === "due_now"
         ? { label: "First irrigation due", tone: "warning" as Tone }
         : { label: "First irrigation coming", tone: "info" as Tone }
-      : STATUS_VIEW[irrigation.status] || { label: irrigation.status, tone: "neutral" as Tone };
+      : advView && (!balanceStatus || ["rainfall_expected_reassess", "field_inspection"].includes(advisory.category))
+        ? advView
+        : STATUS_VIEW[irrigation.status] || { label: irrigation.status, tone: "neutral" as Tone };
+  const bannerText = (() => {
+    if (firstIrr && irrigation.status === "water_use_only") return irrigation.headline;
+    if (advisory && (!balanceStatus || ["rainfall_expected_reassess", "field_inspection"].includes(advisory.category))) {
+      return (advisory.reasons || []).filter((r: string) => r && !/crop water use:/i.test(r)).join(" ") || irrigation.headline;
+    }
+    return irrigation.headline;
+  })();
+  const confirmedCrop = irrigation.crop_basis === "farmer_confirmed";
   const preSowing = irrigation.pre_sowing;
   const todayIso = next7[0]?.date || new Date().toISOString().slice(0, 10);
   const balanceRows = balance
@@ -183,10 +206,8 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
         </h3>
         <div className="irrigation-head-chips">
           {irrigation.crop && (
-            <Chip tone={irrigation.crop_basis === "farmer_confirmed" ? "info" : "warning"} icon={<Sprout size={12} />}>
-              {sowingTime ? "Expected: " : ""}{cropDisplayName(irrigation.crop)}
-              {sowingTime && typeof irrigation.crop_probability === "number" ? ` ${fmtProb(irrigation.crop_probability)}` : ""}
-              {" · "}{CROP_BASIS_LABELS[irrigation.crop_basis] || irrigation.crop_basis || "basis unknown"}
+            <Chip tone={confirmedCrop ? "info" : "brand"} icon={<Sprout size={12} />}>
+              {cropDisplayName(irrigation.crop)}{sowingTime ? " (expected)" : ""}
             </Chip>
           )}
           {irrigation.irrigation_method && <Chip tone="neutral">{irrigation.irrigation_method}</Chip>}
@@ -197,14 +218,14 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
         <span className="action-banner-icon"><BannerIcon size={20} /></span>
         <div>
           <span className="action-banner-kicker">{view.label}</span>
-          <p className="action-banner-text">{irrigation.headline}</p>
+          <p className="action-banner-text">{bannerText}</p>
         </div>
       </div>
 
-      {irrigation.assumption && (
+      {irrigation.crop && !confirmedCrop && !sowingTime && irrigation.status !== "no_crop" && (
         <div className="analysis-callout">
           <Info size={15} />
-          <span>{irrigation.assumption}</span>
+          <span>This advice is for {cropDisplayName(irrigation.crop).toLowerCase()}. If your crop is different, confirm it on the Crop page.</span>
         </div>
       )}
 
@@ -259,7 +280,7 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
             {plan.some((r) => r.state === "due_now") && <Chip tone="warning">Some sowing dates: due now</Chip>}
           </div>
           <SowingWindowPlan rows={plan} today={todayIso} />
-          <p className="viz-caption">Crown root initiation, 18–25 days after sowing (PAU). Find your sowing week; cool weather can delay it by a few days.</p>
+          <p className="viz-caption">First irrigation at crown root initiation, 18–25 days after sowing. Find your sowing week; cool weather can delay it by a few days.</p>
         </div>
       )}
 
@@ -381,24 +402,10 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
         <FarmInfoForm section="irrigation" initiallyOpen={missing.includes("last irrigation date") && !needsCrop} />
       )}
 
-      <div className="quality-chips">
-        {typeof water.kc_today === "number" && <Chip tone="neutral" title={water.kc_basis}>Kc {fmtNum(water.kc_today, 2)}</Chip>}
-        {soil && <Chip tone="neutral" title={soil.note}>Usable soil water {soil.taw_mm} mm · stress after {soil.raw_mm} mm</Chip>}
-        {typeof water.refill_interval_days === "number" && !balance && (
-          <Chip tone="neutral">Full root zone lasts ~{water.refill_interval_days} days at today's use</Chip>
-        )}
-        {irrigation.weather_model && <Chip tone="neutral">Weather: {irrigation.weather_model}</Chip>}
-      </div>
-
-      {((irrigation.reasons || []).length > 0 || irrigation.method_text || soil) && (
-        <WhyDetails title="Why this advice">
-          {(irrigation.reasons || []).length > 0 && (
-            <ul>{irrigation.reasons.map((r: string, i: number) => <li key={i}>{r}</li>)}</ul>
-          )}
-          {irrigation.method_text && <p>{irrigation.method_text}</p>}
-          {water.kc_basis && <p>Crop coefficient: {water.kc_basis}.</p>}
-          {soil && <p>Soil: {soil.source}. {soil.note}</p>}
-        </WhyDetails>
+      {typeof water.refill_interval_days === "number" && !balance && (
+        <div className="quality-chips">
+          <Chip tone="neutral">A fully watered field lasts about {water.refill_interval_days} days at today's water use</Chip>
+        </div>
       )}
 
       <DataTableDetails
@@ -406,11 +413,9 @@ const IrrigationSection: React.FC<{ irrigation: any }> = ({ irrigation }) => {
         rows={daily.slice(-14)}
         columns={[
           { key: "date", label: "Day", render: (d: any) => `${fmtDate(d.date)}${d.forecast ? " (forecast)" : ""}` },
-          { key: "et0", label: "ET₀ mm", render: (d: any) => fmtNum(d.et0_mm, 1) },
-          { key: "kc", label: "Kc", render: (d: any) => fmtNum(d.kc, 2) },
-          { key: "etc", label: "Crop use mm", render: (d: any) => fmtNum(d.etc_mm, 1) },
-          { key: "rain", label: "Rain mm", render: (d: any) => `${fmtNum(d.rain_mm, 1)}${d.forecast && d.rain_probability_pct != null && d.rain_mm > 0 ? ` (${d.rain_probability_pct}%)` : ""}` },
-          ...(balance ? [{ key: "dep", label: "Soil water used / refill at", render: (d: any) => (d.depletion_mm != null ? `${fmtNum(d.depletion_mm, 0)} / ${fmtNum(d.raw_mm, 0)} mm` : DASH) }] : []),
+          { key: "etc", label: "Crop water use (mm)", render: (d: any) => fmtNum(d.etc_mm, 1) },
+          { key: "rain", label: "Rain (mm)", render: (d: any) => `${fmtNum(d.rain_mm, 1)}${d.forecast && d.rain_probability_pct != null && d.rain_mm > 0 ? ` (${d.rain_probability_pct}%)` : ""}` },
+          ...(balance ? [{ key: "dep", label: "Water used / irrigate at", render: (d: any) => (d.depletion_mm != null ? `${fmtNum(d.depletion_mm, 0)} / ${fmtNum(d.raw_mm, 0)} mm` : DASH) }] : []),
         ]}
       />
     </section>
@@ -427,7 +432,6 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
   const indicators = result?.indicators || {};
   const band = result?.baselineBand;
   const map = result?.stressMap;
-  const quality: string[] = (result?.processing?.quality_checks || []).filter(Boolean);
   const irrigation = result?.irrigation;
   const water = irrigation?.water_use || {};
   const balance = irrigation?.water_balance;
@@ -477,13 +481,13 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
           <span>Crop water stress and irrigation</span>
         </h2>
         <p className="dashboard-section-subtitle">
-          This field compared with its own past years, plus an FAO-56 soil water balance from your last irrigation.
+          How much water your crop has, and when and how much to irrigate.
         </p>
       </div>
 
       <div className="analysis-meta-bar">
         <span>
-          <CalendarClock size={14} /> Latest clear image <strong>{fmtDate(latest)}</strong>
+          <CalendarClock size={14} /> Field last seen <strong>{fmtDate(latest)}</strong>
         </span>
         <span>Analysed {fmtDateTime(cachedAt || result?.analysisDate)}</span>
         <button type="button" className="btn btn-secondary btn-sm" onClick={onRerun}>
@@ -503,7 +507,7 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
             applicable ? (
               confidence ? <Chip tone={confidence === "Low" ? "warning" : "success"}>Confidence {confidence}</Chip> : null
             ) : (
-              <span>{cropTooYoung ? "Crop too young to read from space" : sowingTime ? "Starts once the crop shows" : "No crop canopy to assess"}</span>
+              <span>{cropTooYoung ? "Crop too young to judge yet" : sowingTime ? "Starts once the crop is up" : "No growing crop to assess"}</span>
             )
           }
         >
@@ -577,8 +581,14 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
         <div className="empty-visual empty-visual--banner">
           <Sprout size={24} />
           <div>
-            <strong>{cropTooYoung ? "New crop coming up" : sowingTime ? "Sowing time: no crop visible yet" : "Water stress applies only while a crop is growing"}</strong>
-            <span>{result?.status_text || "Bare or harvested fields are not reported as stressed."}</span>
+            <strong>{cropTooYoung ? "New crop coming up" : sowingTime ? "Sowing time" : "Water stress is checked while a crop is growing"}</strong>
+            <span>
+              {cropTooYoung
+                ? "The crop is still too small to judge its water stress. Follow the irrigation advice below."
+                : sowingTime
+                  ? "Crop water stress is shown once the new crop is up. Follow the sowing-time advice below."
+                  : "The field has no growing crop now, so it is not reported as stressed."}
+            </span>
           </div>
         </div>
       )}
@@ -597,32 +607,19 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
             <LevelScale level={level} />
             <div className="stress-meta">
               <ConfidenceSteps level={confidence} />
-              {result?.decidedBy && (
-                <Chip tone={result.decidedBy === "root_zone" ? "info" : "brand"} icon={result.decidedBy === "root_zone" ? <Gauge size={12} /> : <Satellite size={12} />}>
-                  {result.decidedBy === "root_zone" ? "Soil water balance" : "Satellite vs past years"}
-                </Chip>
-              )}
             </div>
-            {(result?.notes || []).slice(0, 1).map((n: string, i: number) => (
-              <div key={i} className="analysis-callout">
-                <Info size={15} />
-                <span>{n}</span>
+            {levelIndex >= 3 && (
+              <div className="analysis-callout analysis-callout--warning">
+                <AlertTriangle size={15} />
+                <span>Check the soil moisture in the field and follow the irrigation advice below.</span>
               </div>
-            ))}
-            <WhyDetails>
-              {result?.decidedBy && <p>Decided by: {DECIDED_BY_LABELS[result.decidedBy] || result.decidedBy}.</p>}
-              <ul>
-                {(result?.confidence?.reasons || []).map((r: string, i: number) => <li key={`c${i}`}>{r}</li>)}
-                {(result?.notes || []).slice(1).map((n: string, i: number) => <li key={`n${i}`}>{n}</li>)}
-                {result?.crop && <li>Crop used: {cropDisplayName(result.crop)} ({CROP_BASIS_LABELS[result.cropBasis] || result.cropBasis || "basis unknown"}).</li>}
-              </ul>
-            </WhyDetails>
+            )}
           </div>
 
           {/* ---------------- indicators */}
           <div className="info-card analysis-card">
             <div className="card-head">
-              <span className="analysis-card-kicker">Indicators</span>
+              <span className="analysis-card-kicker">What we see on the field</span>
               <span className="viz-caption">marker = this field now</span>
             </div>
             <ul className="indicator-list">
@@ -630,18 +627,18 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
                 const bands = c.key === "ndmi_percentile" ? PERCENTILE_BANDS : c.key === "root_zone" ? rootZoneBands(c.raw_mm, c.taw_mm) : KOGAN_BANDS;
                 const pos = c.key === "ndmi_percentile" ? c.percentile : c.value;
                 const marker = c.key === "ndmi_percentile"
-                  ? `${Math.round(c.percentile)}th pct`
+                  ? `Better than ${Math.round(c.percentile)}% of years`
                   : c.key === "root_zone"
                     ? `${Math.round(c.value)}% used`
-                    : `${Math.round(c.value)}`;
+                    : `${Math.round(c.value)} / 100`;
                 return (
                   <li key={c.key} className={c.available ? "" : "is-unavailable"}>
                     <div className="component-row">
-                      <span className="component-name">{c.name}</span>
+                      <span className="component-name">{INDICATOR_NAMES[c.key] || c.name}</span>
                       {c.available ? (
                         <Chip tone={LEVEL_TONE[Math.max(0, STRESS_LEVELS.indexOf(c.class))] || "neutral"}>{c.class}</Chip>
                       ) : (
-                        <Chip tone="neutral">Not available</Chip>
+                        <Chip tone="neutral">{c.key === "root_zone" ? "Needs your dates" : "Not available yet"}</Chip>
                       )}
                     </div>
                     {c.available && bands && typeof pos === "number" ? (
@@ -649,11 +646,11 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
                         value={pos}
                         bands={bands}
                         markerLabel={marker}
-                        leftLabel={c.key === "root_zone" ? "Full" : c.key === "ndmi_percentile" ? "Driest past" : "Worst year"}
-                        rightLabel={c.key === "root_zone" ? "Empty" : c.key === "ndmi_percentile" ? "Wettest past" : "Best year"}
+                        leftLabel={c.key === "root_zone" ? "Full" : c.key === "ndmi_percentile" ? "Driest year" : "Worst year"}
+                        rightLabel={c.key === "root_zone" ? "Empty" : c.key === "ndmi_percentile" ? "Wettest year" : "Best year"}
                       />
                     ) : null}
-                    <small>{c.available ? c.text : c.reason}</small>
+                    {!c.available && c.key === "root_zone" && <small>Add your crop, sowing date and last irrigation date.</small>}
                   </li>
                 );
               })}
@@ -679,9 +676,9 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
           <div className="chart-container">
             <div className="chart-head">
               <div>
-                <h3 className="chart-title">Leaf water and greenness this crop</h3>
+                <h3 className="chart-title">Leaf water and greenness of this crop</h3>
                 <p className="chart-subtitle">
-                  {band ? `Shaded: middle half of this field's leaf water in the same weeks of ${band.years.length} past years.` : "Clear Sentinel-2 images since the current crop started."}
+                  {band ? `Shaded: this field's usual leaf water in the same weeks of the last ${band.years.length} years.` : "Clear images of your field since the crop started."}
                 </p>
               </div>
               {result?.trend?.direction && result.trend.direction !== "undetermined" && (
@@ -690,11 +687,11 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
             </div>
             <ChartLegend
               items={[
-                { label: "Leaf water (NDMI)", color: SERIES.blue, kind: "line" },
-                { label: "Greenness (NDVI)", color: SERIES.green, kind: "line" },
+                { label: "Leaf water", color: SERIES.blue, kind: "line" },
+                { label: "Greenness", color: SERIES.green, kind: "line" },
                 ...(band ? [
-                  { label: "Past years, middle half", color: SERIES.blue, kind: "band" as const },
-                  { label: "Past-years median", color: CHART.reference, kind: "dash" as const },
+                  { label: "Usual range in earlier years", color: SERIES.blue, kind: "band" as const },
+                  { label: "Usual level", color: CHART.reference, kind: "dash" as const },
                 ] : []),
               ]}
             />
@@ -712,7 +709,7 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
                         stroke={CHART.reference}
                         strokeDasharray="5 4"
                         strokeWidth={1.5}
-                        label={{ value: `Median ${fmtNum(band.ndmi_median, 2)}`, position: "insideBottomLeft", fontSize: 10.5, fill: CHART.reference }}
+                        label={{ value: "Usual", position: "insideBottomLeft", fontSize: 10.5, fill: CHART.reference }}
                       />
                     )}
                     <ReferenceLine y={0} stroke={CHART.axis} />
@@ -731,21 +728,23 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
                       cursor={{ stroke: CHART.axis }}
                       content={<ChartTooltip labelFormat={(ts) => fmtDate(tsToIso(Number(ts)))} valueFormat={(v) => v.toFixed(2)} />}
                     />
-                    <Line type="monotone" dataKey="ndvi" name="Greenness (NDVI)" stroke={SERIES.green} strokeWidth={2} dot={{ r: 4, fill: SERIES.green, stroke: CHART.surface, strokeWidth: 2 }} activeDot={{ r: 5, stroke: CHART.surface, strokeWidth: 2 }} connectNulls isAnimationActive={false} />
-                    <Line type="monotone" dataKey="ndmi" name="Leaf water (NDMI)" stroke={SERIES.blue} strokeWidth={2} dot={{ r: 4, fill: SERIES.blue, stroke: CHART.surface, strokeWidth: 2 }} activeDot={{ r: 5, stroke: CHART.surface, strokeWidth: 2 }} connectNulls isAnimationActive={false} />
+                    <Line type="monotone" dataKey="ndvi" name="Greenness" stroke={SERIES.green} strokeWidth={2} dot={{ r: 4, fill: SERIES.green, stroke: CHART.surface, strokeWidth: 2 }} activeDot={{ r: 5, stroke: CHART.surface, strokeWidth: 2 }} connectNulls isAnimationActive={false} />
+                    <Line type="monotone" dataKey="ndmi" name="Leaf water" stroke={SERIES.blue} strokeWidth={2} dot={{ r: 4, fill: SERIES.blue, stroke: CHART.surface, strokeWidth: 2 }} activeDot={{ r: 5, stroke: CHART.surface, strokeWidth: 2 }} connectNulls isAnimationActive={false} />
                   </ComposedChart>
                 </ResponsiveContainer>
               ) : (
                 <div className="chart-empty">No clear images since the crop started.</div>
               )}
             </div>
-            {result?.trend?.text && <p className="viz-caption">{result.trend.text}</p>}
+            {result?.trend?.direction && result.trend.direction !== "undetermined" && (
+              <p className="viz-caption">Leaf water is {result.trend.direction === "improving" ? "improving" : result.trend.direction === "worsening" ? "getting worse" : "steady"} compared with earlier years.</p>
+            )}
             <DataTableDetails
               rows={series}
               columns={[
                 { key: "date", label: "Date", render: (r: any) => fmtDate(r.date) },
-                { key: "ndmi", label: "Leaf water (NDMI)", render: (r: any) => fmtNum(r.ndmi, 3) },
-                { key: "ndvi", label: "Greenness (NDVI)", render: (r: any) => fmtNum(r.ndvi, 3) },
+                { key: "ndmi", label: "Leaf water", render: (r: any) => fmtNum(r.ndmi, 2) },
+                { key: "ndvi", label: "Greenness", render: (r: any) => fmtNum(r.ndvi, 2) },
               ]}
             />
           </div>
@@ -755,31 +754,25 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
             <span className="analysis-card-kicker">Latest measurements</span>
             <div className="measure-grid">
               <div className="measure">
-                <span>Greenness (NDVI)</span>
+                <span>Greenness</span>
                 <strong>{fmtNum(indicators.ndvi, 2)}</strong>
                 <IndexScale value={indicators.ndvi} label="NDVI" />
               </div>
               <div className="measure">
-                <span>Leaf water (NDMI)</span>
+                <span>Leaf water</span>
                 <strong>{fmtNum(indicators.ndmi, 2)}</strong>
                 <IndexScale value={indicators.ndmi} label="NDMI" />
               </div>
               <div className="measure">
-                <span>Vegetation condition (VCI)</span>
+                <span>Crop condition</span>
                 <strong>{fmtNum(indicators.vci, 0)}<small> / 100</small></strong>
-                <Meter value={indicators.vci} max={100} label="Vegetation Condition Index" />
+                <Meter value={indicators.vci} max={100} label="Crop condition compared with earlier years" />
               </div>
               <div className="measure">
-                <span>Surface temperature</span>
+                <span>Crop surface temperature</span>
                 <strong>{indicators.lst != null ? `${fmtNum(indicators.lst, 1)} °C` : DASH}</strong>
-                <small>{indicators.lst != null ? "Landsat" : "No clear Landsat image in 16 days"}</small>
+                <small>{indicators.lst != null ? "Latest clear reading" : "No clear reading in the last 16 days"}</small>
               </div>
-            </div>
-            <div className="analysis-subsection">
-              <span className="mini-heading"><Satellite size={13} /> Radar (Sentinel-1), for reference only</span>
-              <span className="analysis-text">
-                {indicators.sar_vv != null ? `VV ${fmtNum(indicators.sar_vv, 1)} dB · VH ${fmtNum(indicators.sar_vh, 1)} dB · ${fmtDate(indicators.sar_date)}` : "Not available"}
-              </span>
             </div>
           </div>
         </div>
@@ -787,15 +780,12 @@ const MoistureStress: React.FC<MoistureStressProps> = ({ result, cachedAt, onRer
 
       <IrrigationSection irrigation={irrigation} />
 
-      {quality.length > 0 && (
+      {result?.dataQuality && (
         <div className="analysis-quality">
           <div className="card-head">
-            <h3 className="chart-title"><Satellite size={15} /> Data quality</h3>
-            {result?.dataQuality && <Chip tone={result.dataQuality === "Good" ? "success" : result.dataQuality === "Poor" ? "danger" : "warning"}>{result.dataQuality}</Chip>}
+            <h3 className="chart-title"><Search size={15} /> Image quality</h3>
+            <Chip tone={result.dataQuality === "Good" ? "success" : result.dataQuality === "Poor" ? "danger" : "warning"}>{result.dataQuality}</Chip>
           </div>
-          <WhyDetails title="All quality checks">
-            <ul>{quality.map((q, i) => <li key={i}>{q}</li>)}</ul>
-          </WhyDetails>
         </div>
       )}
     </div>

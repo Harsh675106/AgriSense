@@ -16,19 +16,19 @@ interface WorkItem {
 // What the backend does for each request. The server does not report progress, so these are
 // listed (not ticked off) and the card shows only the real elapsed time.
 const CROP_WORK: WorkItem[] = [
-  { label: "Sentinel-2 images of the last 8 months", detail: "Cloud and haze masking, at least 50% of the field clear, same-day tiles merged", icon: <Satellite size={16} /> },
-  { label: "Crop cycles", detail: "Green-up, emergence, peak and harvest from the smoothed greenness curve", icon: <Sprout size={16} /> },
-  { label: "Crop type", detail: "District crop statistics (DES/UPAg) combined with satellite signs, or your confirmed crop", icon: <Wheat size={16} /> },
-  { label: "Growth stage", detail: "Days since sowing adjusted for this season's temperatures (growing degree days)", icon: <Thermometer size={16} /> },
-  { label: "Canopy map", detail: "10 m pixels from the latest clear image", icon: <MapIcon size={16} /> },
+  { label: "Field images of the last 8 months", detail: "Only clear, cloud-free views of your field are used", icon: <Satellite size={16} /> },
+  { label: "Crop seasons", detail: "When each crop started, grew, ripened and was harvested", icon: <Sprout size={16} /> },
+  { label: "Crop", detail: "Which crop is on your field", icon: <Wheat size={16} /> },
+  { label: "Growth stage", detail: "Where the crop is in its season, adjusted for this season's weather", icon: <Thermometer size={16} /> },
+  { label: "Green cover map", detail: "How evenly the crop covers your field", icon: <MapIcon size={16} /> },
 ];
 
 const MOISTURE_WORK: WorkItem[] = [
-  { label: "Crop cycle and stage", detail: "Same satellite and crop steps as the crop page", icon: <Sprout size={16} /> },
-  { label: "Past years of this field", detail: "Sentinel-2 images from the same weeks since 2019, and Landsat surface temperature", icon: <Satellite size={16} /> },
-  { label: "Weather and soil", detail: "Reference evapotranspiration and rain (Open-Meteo), soil water capacity (OpenLandMap)", icon: <CloudSun size={16} /> },
-  { label: "Water balance", detail: "FAO-56 root-zone balance from your last irrigation, when entered", icon: <Droplets size={16} /> },
-  { label: "Leaf-water map", detail: "Within-field differences on the latest clear image", icon: <Layers size={16} /> },
+  { label: "Crop and stage", detail: "The same crop check as the crop page", icon: <Sprout size={16} /> },
+  { label: "Earlier years of this field", detail: "How this crop compares with the same weeks in earlier years", icon: <Satellite size={16} /> },
+  { label: "Weather and soil", detail: "Rain, heat and how much water your soil holds", icon: <CloudSun size={16} /> },
+  { label: "Irrigation", detail: "Water left in the root zone since your last irrigation", icon: <Droplets size={16} /> },
+  { label: "Leaf water map", detail: "Drier and wetter parts of your field", icon: <Layers size={16} /> },
 ];
 
 export const AnalysisProgressCard: React.FC<AnalysisProgressCardProps> = ({ type, fieldName }) => {

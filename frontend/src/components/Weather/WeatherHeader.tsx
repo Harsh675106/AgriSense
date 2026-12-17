@@ -3,7 +3,6 @@ import {
   CloudSun,
   MapPin,
   RefreshCw,
-  Cpu,
   Layers,
 } from "lucide-react";
 
@@ -105,10 +104,9 @@ export const WeatherHeader: React.FC<WeatherHeaderProps> = ({
         <div className="weather-model-badge">
           <div className="model-badge-name">
             <span className="model-dot" />
-            <Cpu size={13} />
-            {metadata.primary_model}
+            Forecast for your field
           </div>
-          <span>Updated {metadata.fetched_at_ist.split(" ")[1]} IST · grid {metadata.grid_resolution}</span>
+          <span>Updated {metadata.fetched_at_ist.split(" ")[1]} IST</span>
           {metadata.model_note && <span>{metadata.model_note}</span>}
         </div>
 

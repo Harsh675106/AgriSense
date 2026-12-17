@@ -19,7 +19,7 @@ const AuthLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
             <Satellite />
             <div>
               <strong>Crop classification</strong>
-              <span>Crop cycles from Sentinel-2 and district crop statistics, confirmed by you</span>
+              <span>The crop on your field and its growth stage, confirmed by you</span>
             </div>
           </li>
           <li>
@@ -33,7 +33,7 @@ const AuthLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
             <CloudSun />
             <div>
               <strong>Irrigation date and amount</strong>
-              <span>FAO-56 crop water use with the 7-day forecast</span>
+              <span>When to irrigate and how much, with the 7-day forecast</span>
             </div>
           </li>
         </ul>

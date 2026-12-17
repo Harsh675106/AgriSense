@@ -93,3 +93,6 @@ desktop.ini
 .claude/
 CLAUDE.md
 CLAUDE.local.md
+
+# Raw downloads for the Punjab datasets (rebuilt by backend/scripts/punjab_datasets/*)
+backend/data/.cache/

@@ -11,6 +11,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Wheat,
 } from "lucide-react";
 import ApiService from "../services/api";
 import { clearAllAnalysisCache } from "../utils/analysisCache";
@@ -63,6 +64,7 @@ const PAGE_TITLES: Record<string, { section?: string; title: string }> = {
   "/moisture-analysis": { section: "Field analysis", title: "Water stress and irrigation" },
   "/history": { title: "Field history" },
   "/weather": { title: "Weather" },
+  "/punjab": { title: "Punjab agricultural intelligence" },
   "/settings": { title: "Settings" },
 };
 
@@ -166,6 +168,7 @@ const DashboardLayout: React.FC = () => {
         { path: "/area-selection", label: "Field Analysis", icon: MapIcon, match: ANALYSIS_PATHS },
         { path: "/history", label: "Field History", icon: History, match: ["/history"] },
         { path: "/weather", label: "Weather", icon: CloudSun, match: ["/weather"] },
+        { path: "/punjab", label: "Punjab Intelligence", icon: Wheat, match: ["/punjab"] },
       ],
     },
     {

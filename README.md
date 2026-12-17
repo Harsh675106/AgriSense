@@ -51,15 +51,19 @@ The app currently implements a multi-stage agricultural workflow:
 crop/
 ├── backend/                       # FastAPI application
 │   ├── app/
-│   │   ├── api/                   # Route modules: auth, fields, analysis, weather, bhoonidhi
+│   │   ├── api/                   # Route modules: auth, fields, analysis, weather, bhoonidhi, agriculture
 │   │   ├── core/                  # config, database, security, startup settings
 │   │   ├── models/                # SQLAlchemy models for users, fields, analysis results
 │   │   ├── schemas/               # Pydantic request/response schemas
 │   │   ├── services/              # crop, moisture, weather, Bhoonidhi, GEE, validation, geocoding
-│   │   ├── utils/                 # geometry helpers and time-window logic
+│   │   ├── utils/                 # geometry helpers
 │   │   └── main.py                # FastAPI app + startup checks
+│   ├── data/                      # Punjab datasets (CSV/JSON) and their docs
+│   ├── data_processing/           # dataset validation and data dictionary
+│   ├── evaluation/                # model evaluation report
+│   ├── scripts/                   # dataset builders and the one-time SQLite -> Postgres copy
+│   ├── tests/                     # offline unit tests
 │   ├── requirements.txt
-│   ├── run_startup_checks.py
 │   └── pyrefly.toml
 ├── frontend/                      # Vite + React app
 │   ├── src/
@@ -170,6 +174,7 @@ The frontend app is configured in the root router and includes these protected p
 - /moisture-analysis
 - /history
 - /weather
+- /punjab (Punjab agricultural intelligence: district statistics, PAU calendar, soil, climate, data quality)
 - /settings
 
 The dashboard layout wraps all authenticated pages with a field context and stage navigation flow.
@@ -200,6 +205,11 @@ Analysis (each takes `{"field_id": ...}`)
 
 Weather
 - GET /api/weather/forecast
+
+Punjab agricultural intelligence (reference data is public; field endpoints need login)
+- GET /api/agriculture/datasets, /districts, /districts/{district}/overview, /crops, /crop-calendar, /crop-statistics, /soil, /weather, /data-quality
+- GET /api/agriculture/fields/{field_id}/crop-prediction, /growth-stage, /anomalies, /historical-comparison, /irrigation-advisory
+- Data, sources and limitations: `backend/data/README.md`; model accuracy status: `backend/data/model_evaluation_report.json` (not validated)
 
 Bhoonidhi status
 - GET /api/bhoonidhi/health

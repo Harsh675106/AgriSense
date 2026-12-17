@@ -20,6 +20,10 @@ from app.services.analysis.district_crop_prior_service import DistrictCropPriorS
 
 LOW_PEAK_NDVI = 0.55
 CONFIRMED_PROBABILITY = 0.80
+# Earliest PAU wheat sowing window opens 10 Oct (Rabi 2025-26 PoP, in backend/data/punjab_crop_growth_calendar.csv).
+# Green-up is a sowing estimate of about +/-10 days, so a Rabi green-up more than 15 days earlier is not wheat-like.
+WHEAT_EARLIEST_SOWING = (10, 10)
+EARLY_GREENUP_MARGIN_DAYS = 15
 
 
 def _month(value: Optional[str]) -> Optional[int]:
@@ -72,6 +76,14 @@ def _kharif_evidence(cycle: Dict[str, Any], observations: List[Dict[str, Any]], 
 
 
 def _rabi_evidence(cycle: Dict[str, Any], likelihood: Dict[str, float], evidence: List[Dict[str, str]]) -> None:
+    greenup = cycle.get("greenup_start_date")
+    if greenup:
+        g = date.fromisoformat(greenup)
+        earliest = date(g.year, *WHEAT_EARLIEST_SOWING) - timedelta(days=EARLY_GREENUP_MARGIN_DAYS)
+        if 8 <= g.month <= 10 and g < earliest:
+            _apply(likelihood, {"Wheat": 0.3, "Other Crop": 3.0})
+            evidence.append({"text": f"Green-up started around {greenup}, before PAU's earliest wheat sowing window (from 10 October); "
+                                     "potato, toria, autumn sugarcane and fodder are sown then.", "effect": "argues against Wheat"})
     peak_passed = not cycle.get("ongoing") or cycle.get("recent_slope_per_day", 0) < 0
     peak_month = _month(cycle.get("peak_date"))
     if peak_passed and peak_month:
@@ -87,10 +99,61 @@ def _rabi_evidence(cycle: Dict[str, Any], likelihood: Dict[str, float], evidence
         evidence.append({"text": f"Harvested around {harvest}; wheat is harvested in April.", "effect": "argues against Wheat"})
 
 
+def _calendar_estimate(cycle: Dict[str, Any], season: Optional[str]) -> Optional[Dict[str, Any]]:
+    """No district statistics (Zaid / summer crops): the crops whose PAU sowing window fits the green-up date."""
+    greenup = cycle.get("greenup_start_date") or cycle.get("first_green_date")
+    if not greenup:
+        return None
+    try:
+        from app.services.agricultural_intelligence.reference import rows_for_calendar_estimate
+        windows = rows_for_calendar_estimate(season)
+    except Exception:  # noqa: BLE001 - calendar dataset not available: no estimate rather than a guess
+        return None
+    g = date.fromisoformat(greenup)
+    scored = []
+    for w in windows:
+        for year in (g.year - 1, g.year):
+            try:
+                start = date(year, int(w["sowing_from"][:2]), int(w["sowing_from"][3:]))
+                end = date(year, int(w["sowing_to"][:2]), int(w["sowing_to"][3:]))
+            except (TypeError, ValueError):
+                continue
+            if end < start:
+                end = date(year + 1, end.month, end.day)
+            if start - timedelta(days=10) <= g <= end + timedelta(days=35):
+                centre = start + (end - start) / 2 + timedelta(days=10)
+                scored.append((abs((g - centre).days), w["crop"]))
+    names: List[str] = []
+    for _score, crop in sorted(scored):
+        if crop not in names:
+            names.append(crop)
+    if not names:
+        return None
+    others = ", ".join(n.lower() for n in names[1:4])
+    return {
+        "label": names[0],
+        "probability": None,
+        "basis": "crop_calendar",
+        "status": "estimated",
+        "basis_text": (f"No district statistics for {season or 'this season'}'s crops. The crop greened up around {greenup}, which fits "
+                       f"PAU's sowing window for {names[0].lower()}" + (f" (also possible: {others})" if others else "") + ". Please confirm the crop."),
+        "notes": ["Estimated from the PAU crop calendar only; the satellite images do not separate these crops."],
+        "season": season,
+        "season_basis": cycle.get("season_basis"),
+        "alternatives": [{"label": n, "probability": None} for n in names[1:4]],
+        "evidence": [{"text": f"Green-up around {greenup} matches PAU sowing windows of {len(names)} crop(s).", "effect": "neutral"}],
+        "needs_confirmation": True,
+        "low_canopy": False,
+    }
+
+
 def classify_cycle(cycle: Dict[str, Any], observations: List[Dict[str, Any]], district: str) -> Dict[str, Any]:
     season = cycle.get("season")
     prior = DistrictCropPriorService.distribution(district, season) if season else None
     if prior is None:
+        calendar = _calendar_estimate(cycle, season)
+        if calendar:
+            return calendar
         reason = (
             "Summer (Zaid) crops are not in the district statistics."
             if season == "Zaid" else "The cropping season of this cycle could not be determined."

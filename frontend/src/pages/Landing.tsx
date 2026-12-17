@@ -25,22 +25,22 @@ import "./Landing.css";
 const FLOW = [
   { icon: MapPinned, title: "Field mapped", text: "Search, use GPS or draw. AI confirms it's farmland." },
   { icon: Satellite, title: "Satellites read", text: "8 months of cloud-masked Sentinel-2 images, plus the same weeks in past years." },
-  { icon: Sprout, title: "Answers ready", text: "Crop with its basis, growth stage, water stress and the next irrigation." },
+  { icon: Sprout, title: "Answers ready", text: "The crop, its growth stage, water stress and the next irrigation." },
 ];
 
 const FEATURES = [
-  { icon: Wheat, tone: "amber", title: "Crop identification", text: "Official district crop statistics and the field's own crop cycle give a probability with its basis. You confirm the crop." },
+  { icon: Wheat, tone: "amber", title: "Crop identification", text: "The crop on your field, with how sure AgriSense is. Confirm it once and every result follows your crop." },
   { icon: Sprout, tone: "mint", title: "Growth stage and sowing date", text: "Your sowing date (or the satellite green-up date), adjusted for this season's temperatures, gives the stage now and the next one." },
   { icon: Droplets, tone: "sky", title: "Crop water stress", text: "Leaf water and greenness compared with your field in the same weeks of past years, and a soil water balance from your last irrigation." },
   { icon: Layers, tone: "mint", title: "10 m pixel maps", text: "Canopy and leaf-water maps of your field, so you can spot the dry corner, not just the average." },
-  { icon: CloudSun, tone: "sky", title: "Irrigation date and amount", text: "FAO-56 crop water use with the 7-day forecast: when to irrigate and how many millimetres, for your crop and soil." },
+  { icon: CloudSun, tone: "sky", title: "Irrigation date and amount", text: "Your crop's water use with the 7-day forecast: when to irrigate and how many millimetres, for your crop and soil." },
   { icon: History, tone: "amber", title: "Field library", text: "Every field you map is saved. Re-open it any time and run the analysis again." },
 ];
 
 const STEPS = [
   { icon: MapPinned, title: "Draw your field", text: "Search your village or use GPS, then trace the boundary on satellite imagery. AgriSense checks it's farmland before saving." },
   { icon: Satellite, title: "Satellites scan it", text: "Sentinel-2 images from the last 8 months and from the same weeks in earlier years are read for exactly that boundary. Clouds, haze and the field edge are left out." },
-  { icon: ClipboardList, title: "Confirm and read", text: "Confirm the crop and sowing date. The report shows the growth stage, water stress and how each result was reached." },
+  { icon: ClipboardList, title: "Confirm and read", text: "Confirm the crop and sowing date. The report shows the growth stage, water stress and what to do next." },
   { icon: CalendarCheck, title: "Act on time", text: "Enter your last irrigation to get the date and amount of the next one, and use the forecast to plan spraying and field work." },
 ];
 
@@ -54,7 +54,7 @@ const STRESS_SCALE = [
 ];
 
 const SIGNALS = [
-  { k: "Root zone", label: "FAO-56 soil water balance since your last irrigation. Decides when you have entered it." },
+  { k: "Root zone", label: "Water left in the soil since your last irrigation. Decides when you have entered it." },
   { k: "NDMI", label: "Leaf water compared with the same weeks in past years (percentile)." },
   { k: "VCI", label: "Greenness within the field's own range for this time of year." },
   { k: "TCI / VHI", label: "Landsat surface temperature against past years, combined with VCI." },

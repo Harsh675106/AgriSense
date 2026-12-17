@@ -188,7 +188,7 @@ def detect_cycles(observations: List[Dict[str, Any]]) -> Dict[str, Any]:
     """observations: cleaned (non-outlier) Sentinel-2 observations sorted by date."""
     obs = [o for o in observations if o.get("NDVI") is not None]
     if len(obs) < 3:
-        return {"status": "insufficient_data", "status_text": "Fewer than 3 clear images; crop cycles cannot be determined.",
+        return {"status": "insufficient_data", "status_text": "Not enough clear views of the field yet to read the crop season.",
                 "cycles": [], "current": None, "previous": None, "smoothed": {}}
 
     dates = [o["date"] for o in obs]
@@ -262,14 +262,13 @@ def detect_cycles(observations: List[Dict[str, Any]]) -> Dict[str, Any]:
         if emerging:
             previous = cycles[-1] if cycles else None
             cycles.append(emerging)
-            floor = emerging["bare_before"]["min_ndvi"]
             result.update(
                 current=emerging,
                 previous=previous,
                 status="emerging",
                 status_text=(
-                    f"A new crop is coming up: green cover has risen from bare soil (NDVI {floor:.2f}) to {ndvi[-1]:.2f} "
-                    f"since about {_d(emerging['greenup_start_date']).strftime('%d %b')}. It is still too young to tell crops apart from space."
+                    f"A new crop is coming up: the field has been turning green since about "
+                    f"{_d(emerging['greenup_start_date']).strftime('%d %b')}."
                 ),
             )
             if previous and previous.get("harvest_date"):
@@ -279,9 +278,9 @@ def detect_cycles(observations: List[Dict[str, Any]]) -> Dict[str, Any]:
     if not cycles:
         ndwi = [o.get("NDWI") for o in obs if o.get("NDWI") is not None]
         if ndwi and median(ndwi) > 0 and max(ndvi) < 0.25:
-            result.update(status="water", status_text="Open water through the analysis period; not a crop field.")
+            result.update(status="water", status_text="Open water on the field throughout this period; not a crop field.")
         else:
-            result.update(status="no_crop", status_text=f"No crop canopy in the last {window_days} days (green cover never reached NDVI {MIN_PEAK_NDVI}).")
+            result.update(status="no_crop", status_text=f"No crop on the field in the last {window_days} days.")
         return result
 
     last = cycles[-1]
@@ -308,8 +307,8 @@ def detect_cycles(observations: List[Dict[str, Any]]) -> Dict[str, Any]:
         young = last.get("age_days") is not None and last["age_days"] < MIN_PEAK_AGE_DAYS
         if latest.get("unconfirmed_drop"):
             status, text = "possibly_harvested", (
-                f"The latest image ({latest['date']}) shows a sudden drop in green cover (NDVI {ndvi[-1]:.2f}). "
-                "This may be harvest or haze; the next clear image will confirm it.")
+                f"The latest view of the field ({latest['date']}) shows a sudden drop in green cover. "
+                "This may be harvest or haze; the next clear view will confirm it.")
         elif latest_s >= peak_so_far - NEAR_PEAK and slope > GROWING_SLOPE:
             status, text = "growing", "Crop canopy is growing."
         elif latest_s >= peak_so_far - NEAR_PEAK and young:

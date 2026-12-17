@@ -15,6 +15,7 @@ const CropAnalysisPage = lazy(() => import("./pages/CropAnalysisPage"));
 const MoistureAnalysisPage = lazy(() => import("./pages/MoistureAnalysisPage"));
 const History = lazy(() => import("./pages/History"));
 const WeatherPage = lazy(() => import("./pages/Weather/WeatherPage"));
+const PunjabIntelligence = lazy(() => import("./pages/PunjabIntelligence"));
 const Settings = lazy(() => import("./pages/Settings"));
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -55,6 +56,7 @@ function App() {
             <Route path="/moisture-analysis" element={<MoistureAnalysisPage />} />
             <Route path="/history" element={<History />} />
             <Route path="/weather" element={<WeatherPage />} />
+            <Route path="/punjab" element={<PunjabIntelligence />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
 

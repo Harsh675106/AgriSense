@@ -130,7 +130,7 @@ const Home: React.FC = () => {
     {
       n: 2,
       title: "Identify the crop",
-      text: "Crop cycle and district statistics suggest the crop; confirm it for an exact growth stage.",
+      text: "See the crop on your field and its growth stage; confirm it for exact advice.",
       icon: Wheat,
       done: cropDone,
       enabled: Boolean(activeFieldId),

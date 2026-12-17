@@ -11,6 +11,7 @@ import logging
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
+from app.services.agricultural_intelligence.irrigation_advisory import advisory
 from app.services.analysis.field_state import build_field_state
 from app.services.gee.field_maps import relative_moisture_map
 from app.services.gee.landsat_service import get_landsat_lst_time_series_with_metadata, get_landsat_same_period_history
@@ -81,7 +82,9 @@ class MoistureAnalysisService:
     @classmethod
     async def irrigation_only(cls, *, field: Any) -> Dict[str, Any]:
         state = _with_farm_info(field, await build_field_state(field))
-        return await compute_irrigation(field, state)
+        irrigation = await compute_irrigation(field, state)
+        irrigation["advisory"] = advisory(irrigation, None, state["today"].isoformat())
+        return irrigation
 
     @classmethod
     async def build_response(cls, field: Any, state: Dict[str, Any]) -> Dict[str, Any]:
@@ -106,6 +109,7 @@ class MoistureAnalysisService:
         irrigation_task = asyncio.create_task(compute_irrigation(field, state))
         if cycles.get("status") not in CANOPY_STATUSES:
             irrigation = await irrigation_task
+            irrigation["advisory"] = advisory(irrigation, {"applicable": False}, today.isoformat())
             awaiting = state.get("awaiting") or {}
             if cycles.get("status") == "emerging":
                 status_text = ("The new crop is just coming up: there is too little leaf cover yet to read water stress from space. "
@@ -239,6 +243,9 @@ class MoistureAnalysisService:
                 "years": ndmi["baseline_years"],
                 "window_days": BASELINE_HALF_WINDOW,
             }
+        irrigation["advisory"] = advisory(irrigation, {"applicable": True, "stressLevelIndex": level, "decidedBy": decided_by,
+                                                       "stressLevel": stress_class, "components": components,
+                                                       "confidence": {"level": conf}}, today.isoformat())
         print(f"[Moisture analysis] {field.field_id}: {stress_class} (decided by {decided_by}, confidence {conf}) irrigation={irrigation.get('status')}", flush=True)
         return {
             **base,

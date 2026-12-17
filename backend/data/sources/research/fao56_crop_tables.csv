@@ -1,0 +1,141 @@
+table,crop_fao_name,kc_ini,kc_mid,kc_end,max_height_m,root_depth_min_m,root_depth_max_m,p_depletion,l_ini,l_dev,l_mid,l_late,l_total,planting_date,region,footnotes,source_url
+12,a. Small Vegetables (group row),0.7,1.05,0.95,,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Onions - dry,,1.05,0.75,0.4,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'a. Small Vegetables' gives Kc ini 0.7 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Onions - green,,1.00,1.00,0.3,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'a. Small Vegetables' gives Kc ini 0.7 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Onions - seed,,1.05,0.80,0.5,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'a. Small Vegetables' gives Kc ini 0.7 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,d. Roots and Tubers (group row),0.5,1.10,0.95,,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Potato,,1.15,0.75,0.6,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 4 (kc_end); kc_ini blank in this row; the group row 'd. Roots and Tubers' gives Kc ini 0.5 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,e. Legumes (Leguminosae) (group row),0.4,1.15,0.55,,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,"Beans, dry and Pulses",0.4,1.15,0.35,0.4,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 2 (kc_mid)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Chick pea,,1.00,0.35,0.4,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'e. Legumes (Leguminosae)' gives Kc ini 0.4 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Grabanzo,0.4,1.15,0.35,0.8,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Green Gram and Cowpeas,,1.05,0.60-0.35,0.4,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 6 (kc_end); kc_ini blank in this row; the group row 'e. Legumes (Leguminosae)' gives Kc ini 0.4 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Groundnut (Peanut),,1.15,0.60,0.4,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'e. Legumes (Leguminosae)' gives Kc ini 0.4 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Lentil,,1.10,0.30,0.5,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'e. Legumes (Leguminosae)' gives Kc ini 0.4 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Peas - Fresh,0.5,1.15,1.10,0.5,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 2 (kc_mid)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Peas - Dry/Seed,,1.15,0.30,0.5,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'e. Legumes (Leguminosae)' gives Kc ini 0.4 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Soybeans,,1.15,0.50,0.5-1.0,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'e. Legumes (Leguminosae)' gives Kc ini 0.4 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,g. Fibre Crops (group row),0.35,,,,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Cotton,,1.15-1.20,0.70-0.50,1.2-1.5,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'g. Fibre Crops' gives Kc ini 0.35 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,h. Oil Crops (group row),0.35,1.15,0.35,,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,"Rapeseed, Canola",,1.0-1.15,0.35,0.6,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 9 (kc_mid); kc_ini blank in this row; the group row 'h. Oil Crops' gives Kc ini 0.35 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Sesame,,1.10,0.25,1.0,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'h. Oil Crops' gives Kc ini 0.35 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Sunflower,,1.0-1.15,0.35,2.0,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 9 (kc_mid); kc_ini blank in this row; the group row 'h. Oil Crops' gives Kc ini 0.35 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,i. Cereals (group row),0.3,1.15,0.4,,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Barley,,1.15,0.25,1,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'i. Cereals' gives Kc ini 0.3 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Oats,,1.15,0.25,1,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'i. Cereals' gives Kc ini 0.3 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Spring Wheat,,1.15,0.25-0.4,1,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 10 (kc_end); kc_ini blank in this row; the group row 'i. Cereals' gives Kc ini 0.3 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Winter Wheat - with frozen soils,0.4,1.15,0.25-0.4,1,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 10 (kc_end)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Winter Wheat - with non-frozen soils,0.7,1.15,0.25-0.4,,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 10 (kc_end); max height cell blank in the HTML table",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,"Maize, Field (grain) (field corn)",,1.20,0.60-0.35,2,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 11 (kc_end); kc_ini blank in this row; the group row 'i. Cereals' gives Kc ini 0.3 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,"Maize, Sweet (sweet corn)",,1.15,1.05,1.5,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 12 (kc_end); kc_ini blank in this row; the group row 'i. Cereals' gives Kc ini 0.3 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Millet,,1.00,0.30,1.5,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'i. Cereals' gives Kc ini 0.3 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Sorghum - grain,,1.00-1.10,0.55,1-2,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); kc_ini blank in this row; the group row 'i. Cereals' gives Kc ini 0.3 for the group",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Rice,1.05,1.20,0.90-0.60,1,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Alfalfa Hay - averaged cutting effects,0.40,0.95,0.90,0.7,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 13 (kc_mid)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Alfalfa Hay - individual cutting periods,0.40,1.20,1.15,0.7,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 14 (kc_ini); 14 (kc_mid); 14 (kc_end)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Alfalfa Hay - for seed,0.40,0.50,0.50,0.7,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,"Clover hay, Berseem - averaged cutting effects",0.40,0.90,0.85,0.6,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 13 (kc_mid)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,"Clover hay, Berseem - individual cutting periods",0.40,1.15,1.10,0.6,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); 14 (kc_ini); 14 (kc_mid); 14 (kc_end)",https://www.fao.org/3/x0490e/x0490e0b.htm
+12,Sugar Cane,0.40,1.25,0.75,3,,,,,,,,,,,"1 (Kc ini column; header is an image in the HTML, footnote 1 text is about Kc ini); printed as the group heading row 'k. Sugar Cane' with its own values",https://www.fao.org/3/x0490e/x0490e0b.htm
+22,Onions - dry,,,,,0.3,0.6,0.30,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Onions - green,,,,,0.3,0.6,0.30,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Onions - seed,,,,,0.3,0.6,0.35,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Potato,,,,,0.4,0.6,0.35,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,"Beans, dry and Pulses",,,,,0.6,0.9,0.45,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Chick pea,,,,,0.6,1.0,0.50,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Grabanzo,,,,,0.6,1.0,0.45,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Green Gram and Cowpeas,,,,,0.6,1.0,0.45,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Groundnut (Peanut),,,,,0.5,1.0,0.50,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Lentil,,,,,0.6,0.8,0.50,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Peas - Fresh,,,,,0.6,1.0,0.35,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Peas - Dry/Seed,,,,,0.6,1.0,0.40,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Soybeans,,,,,0.6,1.3,0.50,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Cotton,,,,,1.0,1.7,0.65,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,"Rapeseed, Canola",,,,,1.0,1.5,0.60,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Sesame,,,,,1.0,1.5,0.60,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Sunflower,,,,,0.8,1.5,0.45,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Barley,,,,,1.0,1.5,0.55,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Oats,,,,,1.0,1.5,0.55,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Spring Wheat,,,,,1.0,1.5,0.55,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Winter Wheat,,,,,1.5,1.8,0.55,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,"Maize, Field (grain) (field corn)",,,,,1.0,1.7,0.55,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,"Maize, Sweet (sweet corn)",,,,,0.8,1.2,0.50,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Millet,,,,,1.0,2.0,0.55,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Sorghum - grain,,,,,1.0,2.0,0.55,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Rice,,,,,0.5,1.0,0.20,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day); 4 (p),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Alfalfa - for hay,,,,,1.0,2.0,0.55,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Alfalfa - for seed,,,,,1.0,3.0,0.60,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,"Clover hay, Berseem",,,,,0.6,0.9,0.50,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day),https://www.fao.org/3/x0490e/x0490e0e.htm
+22,Sugar Cane,,,,,1.2,2.0,0.65,,,,,,,,1 (root depth column header); 2 (p column header: for ETc about 5 mm/day); printed as the group heading row 'k. Sugar Cane' with its own values,https://www.fao.org/3/x0490e/x0490e0e.htm
+11,Onion (dry),,,,,,,,15,25,70,40,150,April,Mediterranean,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Onion (dry),,,,,,,,20,35,110,45,210,Oct; Jan.,Arid Region; Calif.,* (table title: indicative lengths; obtain local information); REGION_FLAG: arid/semi-arid,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Onion (green),,,,,,,,25,30,10,5,70,April/May,Mediterranean,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Onion (green),,,,,,,,20,45,20,10,95,October,Arid Region,* (table title: indicative lengths; obtain local information); REGION_FLAG: arid/semi-arid,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Onion (green),,,,,,,,30,55,55,40,180,March,"Calif., USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Onion (seed),,,,,,,,20,45,165,45,275,Sept,"Calif. Desert, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Potato,,,,,,,,25,30,30/45,30,115/130,Jan/Nov,(Semi) Arid Climate,* (table title: indicative lengths; obtain local information); REGION_FLAG: arid/semi-arid,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Potato,,,,,,,,25,30,45,30,130,May,Continental Climate,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Potato,,,,,,,,30,35,50,30,145,April,Europe,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Potato,,,,,,,,45,30,70,20,165,Apr/May,"Idaho, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Potato,,,,,,,,30,35,50,25,140,Dec,"Calif. Desert, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Beans (dry),,,,,,,,20,30,40,20,110,May/June,Continental Climates,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Beans (dry),,,,,,,,15,25,35,20,95,June,"Pakistan, Calif.",* (table title: indicative lengths; obtain local information); REGION_FLAG: Pakistan,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Beans (dry),,,,,,,,25,25,30,20,100,June,"Idaho, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Green gram, cowpeas",,,,,,,,20,30,30,20,110,March,Mediterranean,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Groundnut,,,,,,,,25,35,45,25,130,Dry,West Africa,* (table title: indicative lengths; obtain local information); planting_date column prints 'Dry' / 'season' across two rows (i.e. dry season) for the West Africa and High Latitudes rows,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Groundnut,,,,,,,,35,35,35,35,140,season,High Latitudes,* (table title: indicative lengths; obtain local information); planting_date column prints 'Dry' / 'season' across two rows (i.e. dry season) for the West Africa and High Latitudes rows,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Groundnut,,,,,,,,35,45,35,25,140,May May/June,Mediterranean,* (table title: indicative lengths; obtain local information); planting date printed 'May May/June' in the HTML,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Lentil,,,,,,,,20,30,60,40,150,April,Europe,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Lentil,,,,,,,,25,35,70,40,170,Oct/Nov,Arid Region,* (table title: indicative lengths; obtain local information); REGION_FLAG: arid/semi-arid,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Peas,,,,,,,,15,25,35,15,90,May,Europe,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Peas,,,,,,,,20,30,35,15,100,Mar/Apr,Mediterranean,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Peas,,,,,,,,35,25,30,20,110,April,"Idaho, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Soybeans,,,,,,,,15,15,40,15,85,Dec,Tropics,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Soybeans,,,,,,,,20,30/35,60,25,140,May,Central USA,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Soybeans,,,,,,,,20,25,75,30,150,June,Japan,* (table title: indicative lengths; obtain local information); REGION_FLAG: Asian country,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Cotton,,,,,,,,30,50,60,55,195,Mar-May,Egypt; Pakistan; Calif.,* (table title: indicative lengths; obtain local information); REGION_FLAG: Pakistan,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Cotton,,,,,,,,45,90,45,45,225,Mar,"Calif. Desert, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Cotton,,,,,,,,30,50,60,55,195,Sept,Yemen,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Cotton,,,,,,,,30,50,55,45,180,April,Texas,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Sesame,,,,,,,,20,30,40,20,100,June,China,* (table title: indicative lengths; obtain local information); REGION_FLAG: Asian country,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Sunflower,,,,,,,,25,35,45,25,130,April/May,Medit.; California,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Barley/Oats/Wheat,,,,,,,,15,25,50,30,120,November,Central India,* (table title: indicative lengths; obtain local information); REGION_FLAG: India,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Barley/Oats/Wheat,,,,,,,,20,25,60,30,135,March/Apr,35-45 °L,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Barley/Oats/Wheat,,,,,,,,15,30,65,40,150,July,East Africa,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Barley/Oats/Wheat,,,,,,,,40,30,40,20,130,Apr,,* (table title: indicative lengths; obtain local information); region cell blank in the HTML table,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Barley/Oats/Wheat,,,,,,,,40,60,60,40,200,Nov,,* (table title: indicative lengths; obtain local information); region cell blank in the HTML table,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Barley/Oats/Wheat,,,,,,,,20,50,60,30,160,Dec,"Calif. Desert, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Winter Wheat,,,,,,,,20,60,70,30,180,December,"Calif., USA",* (table title: indicative lengths; obtain local information); 2 (l_ini); 2 (l_dev),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Winter Wheat,,,,,,,,30,140,40,30,240,November,Mediterranean,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Winter Wheat,,,,,,,,160,75,75,25,335,October,"Idaho, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Grains (small),,,,,,,,20,30,60,40,150,April,Mediterranean,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Grains (small),,,,,,,,25,35,65,40,165,Oct/Nov,Pakistan; Arid Reg.,"* (table title: indicative lengths; obtain local information); REGION_FLAG: Pakistan, arid/semi-arid",https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (grain),,,,,,,,30,50,60,40,180,April,East Africa (alt.),* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (grain),,,,,,,,25,40,45,30,140,Dec/Jan,Arid Climate,* (table title: indicative lengths; obtain local information); REGION_FLAG: arid/semi-arid,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (grain),,,,,,,,20,35,40,30,125,June,Nigeria (humid),* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (grain),,,,,,,,20,35,40,30,125,October,"India (dry, cool)",* (table title: indicative lengths; obtain local information); REGION_FLAG: India,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (grain),,,,,,,,30,40,50,30,150,April,"Spain (spr, sum.); Calif.",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (grain),,,,,,,,30,40,50,50,170,April,"Idaho, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (sweet),,,,,,,,20,20,30,10,80,March,Philippines,* (table title: indicative lengths; obtain local information); REGION_FLAG: Asian country,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (sweet),,,,,,,,20,25,25,10,80,May/June,Mediterranean,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (sweet),,,,,,,,20,30,50/30,10,90,Oct/Dec,Arid Climate,* (table title: indicative lengths; obtain local information); REGION_FLAG: arid/semi-arid,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (sweet),,,,,,,,30,30,30,103,110,April,"Idaho, USA",* (table title: indicative lengths; obtain local information); l_late printed '103' in the HTML; probably 10 with footnote 3 (sweet maize late season about 35 days if grain matures) lost its superscript; 30+30+30+10=100 vs printed total 110,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Maize (sweet),,,,,,,,20,40,70,10,140,Jan,"Calif. Desert, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Millet,,,,,,,,15,25,40,25,105,June,Pakistan,* (table title: indicative lengths; obtain local information); REGION_FLAG: Pakistan,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Millet,,,,,,,,20,30,55,35,140,April,Central USA,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Sorghum,,,,,,,,20,35,40,30,130,May/June,"USA, Pakis., Med.",* (table title: indicative lengths; obtain local information); REGION_FLAG: Pakistan; Table 11 does not split sorghum into grain/sweet,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Sorghum,,,,,,,,20,35,45,30,140,Mar/April,Arid Region,* (table title: indicative lengths; obtain local information); REGION_FLAG: arid/semi-arid; Table 11 does not split sorghum into grain/sweet,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Rice,,,,,,,,30,30,60,30,150,Dec; May,Tropics; Mediterranean,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Rice,,,,,,,,30,30.,80,40,180,May,Tropics,* (table title: indicative lengths; obtain local information); l_dev printed '30.' (trailing full stop) in the HTML,https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Alfalfa, total season",,,,,,,,10,30,var.,var.,var.,,last -4°C in spring until first -4°C in fall,* (table title: indicative lengths; obtain local information); 4 (crop name),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Alfalfa 1st cutting cycle,,,,,,,,10,20,20,10,60,Jan Apr (last - 4°C),"Calif., USA.",* (table title: indicative lengths; obtain local information); 4 (crop name),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,Alfalfa 1st cutting cycle,,,,,,,,10,30,25,10,75,,"Idaho, USA.",* (table title: indicative lengths; obtain local information); 4 (crop name),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Alfalfa, other cutting cycles",,,,,,,,5,10,10,5,30,Mar,"Calif., USA.",* (table title: indicative lengths; obtain local information); 4 (crop name),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Alfalfa, other cutting cycles",,,,,,,,5,20,10,10,45,Jun,"Idaho, USA.",* (table title: indicative lengths; obtain local information); 4 (crop name),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Sugarcane, virgin",,,,,,,,35,60,190,120,405,,Low Latitudes,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Sugarcane, virgin",,,,,,,,50,70,220,140,480,,Tropics,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Sugarcane, virgin",,,,,,,,75,105,330,210,720,,"Hawaii, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Sugarcane, ratoon",,,,,,,,25,70,135,50,280,,Low Latitudes,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Sugarcane, ratoon",,,,,,,,30,50,180,60,320,,Tropics,* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm
+11,"Sugarcane, ratoon",,,,,,,,35,105,210,70,420,,"Hawaii, USA",* (table title: indicative lengths; obtain local information),https://www.fao.org/3/x0490e/x0490e0b.htm

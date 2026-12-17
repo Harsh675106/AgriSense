@@ -2,13 +2,19 @@ import React, { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import { MapContainer, Polygon, TileLayer, GeoJSON, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import { fmtDate } from "../../utils/analysisMappers";
 import MapAutoResize from "./MapAutoResize";
-import { CANOPY_COLORS, NO_DATA_COLOR, RELATIVE_MOISTURE_COLORS, featureColor } from "../../utils/mapClasses";
+import { CANOPY_COLORS, MASKED_COLOR, MASKED_LABEL, NO_DATA_COLOR, RELATIVE_MOISTURE_COLORS, featureColor } from "../../utils/mapClasses";
 import type { OverlayMode } from "../../utils/mapClasses";
 import { SegmentedBar } from "../Analysis/Visuals";
 
 /** Light classes get dark text inside the share bar. */
 const DARK_INK = new Set(["Sparse canopy", "Similar to field average", "Drier than field average"]);
+// Plain names for the map classes (the keys stay the class names the backend sends)
+const CLASS_NAMES: Record<string, string> = { "Dense canopy": "Dense cover", "Sparse canopy": "Thin cover", "Other / unclassified": "Other" };
+const className = (label: string) => CLASS_NAMES[label] || label;
+
+const MASK_REASONS: Record<string, string> = { cloud: "cloud", cloud_shadow: "cloud shadow", no_data: "no data", snow: "snow" };
 
 interface ResultMapProps {
   geometry: any;
@@ -17,7 +23,7 @@ interface ResultMapProps {
 }
 
 const TITLES: Record<OverlayMode, { title: string; kicker: string }> = {
-  canopy: { title: "Canopy map", kicker: "Latest clear Sentinel-2 image" },
+  canopy: { title: "Green cover map", kicker: "Latest clear image of your field" },
   moisture: { title: "Leaf water within the field", kicker: "Compared with the field's own average" },
 };
 
@@ -53,14 +59,27 @@ const ResultMap: React.FC<ResultMapProps> = ({ geometry, overlay, mode }) => {
 
   const features = overlay?.features || [];
   const legend = mode === "canopy" ? CANOPY_COLORS : RELATIVE_MOISTURE_COLORS;
+  // Canopy mode: shares come from the backend's one classification of every clear pixel (same image, same denominator).
+  const stats = mode === "canopy" ? overlay?.stats : null;
   const counts = useMemo(() => {
     const out: Record<string, number> = {};
+    if (stats?.classes) {
+      Object.values(stats.classes).forEach((c: any) => {
+        out[c.label] = c.pixels;
+      });
+      return out;
+    }
     features.forEach((f: any) => {
       const key = mode === "canopy" ? f?.properties?.class : f?.properties?.relative_class;
       if (key) out[key] = (out[key] || 0) + 1;
     });
     return out;
-  }, [features, mode]);
+  }, [features, mode, stats]);
+  const maskedText = stats?.masked_pixels
+    ? Object.entries(stats.masked_by_reason || {})
+        .map(([reason]) => MASK_REASONS[reason] || reason)
+        .join(", ")
+    : "";
   const { title, kicker } = TITLES[mode];
 
   return (
@@ -69,12 +88,12 @@ const ResultMap: React.FC<ResultMapProps> = ({ geometry, overlay, mode }) => {
         <div>
           <span className="result-map-kicker">
             {kicker}
-            {overlay?.image_date ? ` · ${overlay.image_date}` : ""}
+            {overlay?.image_date ? ` · ${fmtDate(overlay.image_date)}` : ""}
           </span>
           <h3>{title}</h3>
         </div>
         <span className="result-map-badge is-ready">
-          {features.length ? `${features.length} pixels (10 m)` : "No map"}
+          {stats ? `${stats.field_coverage_pct ?? 0}% of field visible` : features.length ? "Map ready" : "No map"}
         </span>
       </div>
       <div className="result-map-viewport">
@@ -115,11 +134,14 @@ const ResultMap: React.FC<ResultMapProps> = ({ geometry, overlay, mode }) => {
         </MapContainer>
       </div>
       <div className="result-map-legend">
-        {features.length ? (
+        {stats && stats.status !== "ok" ? (
+          <p className="result-map-note">Your field was covered by cloud on this image. The map returns with the next clear image.</p>
+        ) : features.length ? (
           <SegmentedBar
-            label={mode === "canopy" ? "Share of the field by canopy class" : "Share of the field by leaf water"}
+            showAllShares={mode === "canopy"}
+            label={mode === "canopy" ? "Share of the field by green cover" : "Share of the field by leaf water"}
             parts={Object.entries(legend).map(([label, color]) => ({
-              label,
+              label: className(label),
               value: counts[label] || 0,
               color,
               ink: DARK_INK.has(label) ? "#051f20" : "#ffffff",
@@ -129,12 +151,24 @@ const ResultMap: React.FC<ResultMapProps> = ({ geometry, overlay, mode }) => {
           Object.entries(legend).map(([label, color]) => (
             <span key={label} className="result-map-legend-item">
               <i style={{ backgroundColor: color }} />
-              {label}
+              {className(label)}
             </span>
           ))
         )}
       </div>
-      {!features.length && overlay?.message && <p className="result-map-note">{overlay.message}</p>}
+      {stats && (
+        <p className="result-map-note">
+          Shares are of the visible part of your field on {fmtDate(overlay?.image_date)}
+          {maskedText ? ` (not visible: ${maskedText})` : ""}.
+          {stats.masked_pixels > 0 && (
+            <span className="result-map-legend-item" style={{ marginLeft: 8 }}>
+              <i style={{ backgroundColor: MASKED_COLOR }} />
+              {MASKED_LABEL}
+            </span>
+          )}
+        </p>
+      )}
+      {!features.length && overlay?.message && <p className="result-map-note">The map will show with the next clear image of your field.</p>}
     </div>
   );
 };

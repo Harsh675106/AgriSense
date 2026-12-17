@@ -229,6 +229,22 @@
 .empty-visual--banner { padding: 18px 20px; border-style: dashed; border-color: var(--border-strong); }
 .empty-visual--banner strong { font-size: 16px; }
 
+/* The crop answer (not yet confirmed by the farmer) */
+.crop-answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--brand-50), var(--surface));
+  border: 1px solid var(--border);
+}
+.crop-answer svg { flex-shrink: 0; color: var(--brand); }
+.crop-answer > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.crop-answer strong { color: var(--text); font-size: 20px; font-weight: 650; }
+.crop-answer span { color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.crop-answer-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+
 /* Small facts in pairs */
 .mini-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mini-facts > div {

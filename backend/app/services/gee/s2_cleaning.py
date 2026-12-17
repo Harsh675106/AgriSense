@@ -15,7 +15,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Any, Dict, List
 
-INDEX_KEYS = ("NDVI", "EVI", "NDMI", "NDWI", "NDRE", "GNDVI", "SAVI")
+INDEX_KEYS = ("NDVI", "EVI", "NDMI", "NDWI", "NDRE", "GNDVI", "SAVI", "BSI")
 
 OUTLIER_DROP = 0.15          # NDVI drop below both neighbours
 NEIGHBOUR_AGREEMENT = 0.10   # neighbours must agree within this

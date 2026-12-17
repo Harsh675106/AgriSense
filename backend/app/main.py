@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
 
+from app.api.agriculture import router as agriculture_router
 from app.api.analysis_routes import router as analysis_router
 from app.api.auth import router as auth_router
 from app.api.bhoonidhi import router as bhoonidhi_router
@@ -109,6 +110,7 @@ app.include_router(fields_router, prefix=settings.API_V1_STR)
 app.include_router(analysis_router, prefix=settings.API_V1_STR)
 app.include_router(bhoonidhi_router, prefix=settings.API_V1_STR)
 app.include_router(weather_router, prefix=settings.API_V1_STR)
+app.include_router(agriculture_router, prefix=settings.API_V1_STR)
 
 
 @app.get("/")

@@ -82,7 +82,8 @@ def test_model_label_is_the_model_actually_used():
     fallback["_model"], fallback["_model_label"] = "best_match", "Open-Meteo best match"
     out = _parse(fallback)
     assert out.metadata.primary_model == "Open-Meteo best match"
-    assert "unavailable" in out.metadata.model_note
+    # The model used stays in the metadata, but the page shows no fallback note (one plain forecast for the farmer)
+    assert out.metadata.model_code == "best_match" and out.metadata.model_note is None
 
 
 def test_empty_payload_does_not_crash():

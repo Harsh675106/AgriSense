@@ -154,23 +154,6 @@ class ApiService {
     return this.handleResponse(res);
   }
 
-  static async getField(fieldId: string): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/fields/${fieldId}`, {
-      method: "GET",
-      headers: this.getHeaders(),
-    });
-    return this.handleResponse(res);
-  }
-
-  static async updateField(fieldId: string, location: any): Promise<any> {
-    const res = await fetch(`${API_BASE_URL}/fields/${fieldId}`, {
-      method: "PUT",
-      headers: this.getHeaders(),
-      body: JSON.stringify(location),
-    });
-    return this.handleResponse(res);
-  }
-
   static async deleteField(fieldId: string): Promise<any> {
     const res = await fetch(`${API_BASE_URL}/fields/${fieldId}`, {
       method: "DELETE",
@@ -228,6 +211,31 @@ class ApiService {
       body: JSON.stringify({ field_id: fieldId }),
     });
     return this.handleResponse(res);
+  }
+
+  // --- PUNJAB AGRICULTURAL INTELLIGENCE (datasets in backend/data) ---
+  private static async getJson(path: string): Promise<any> {
+    const res = await fetch(`${API_BASE_URL}${path}`, { method: "GET", headers: this.getHeaders() });
+    return this.handleResponse(res);
+  }
+
+  static async getPunjabDistricts(): Promise<any> {
+    return this.getJson("/agriculture/districts");
+  }
+
+  static async getDistrictOverview(district: string): Promise<any> {
+    return this.getJson(`/agriculture/districts/${encodeURIComponent(district)}/overview`);
+  }
+
+  static async getCropCalendar(crop?: string, season?: string): Promise<any> {
+    const params = new URLSearchParams();
+    if (crop) params.append("crop", crop);
+    if (season) params.append("season", season);
+    return this.getJson(`/agriculture/crop-calendar?${params.toString()}`);
+  }
+
+  static async getHistoricalComparison(fieldId: string, years = 3): Promise<any> {
+    return this.getJson(`/agriculture/fields/${encodeURIComponent(fieldId)}/historical-comparison?years=${years}`);
   }
 
   // --- WEATHER INTELLIGENCE ---

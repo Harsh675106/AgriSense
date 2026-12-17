@@ -114,28 +114,6 @@
   animation: viz-grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-/* ---------------------------------------------------------------- probability list */
-.prob-list { display: flex; flex-direction: column; gap: 9px; }
-.prob-row {
-  display: grid;
-  grid-template-columns: minmax(84px, 34%) minmax(0, 1fr) 46px;
-  align-items: center;
-  gap: 10px;
-}
-.prob-name { overflow: hidden; color: var(--text-2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.prob-track { position: relative; height: 10px; border-radius: 0 4px 4px 0; background: var(--viz-track); }
-.prob-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 0 4px 4px 0;
-  background: var(--viz-green-soft);
-  transform-origin: left center;
-  animation: viz-grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-.prob-row.is-top .prob-name { color: var(--text); font-weight: 650; }
-.prob-row.is-top .prob-fill { background: var(--viz-green); }
-.prob-row.is-top .prob-track { height: 14px; }
-.prob-value { color: var(--text); font-size: 13px; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
 .viz-caption { color: var(--text-3); font-size: 12px; line-height: 1.4; }
 
 /* ---------------------------------------------------------------- stress level scale */
@@ -496,7 +474,6 @@
 @media (prefers-reduced-motion: reduce) {
   .kpi-tile,
   .viz-meter-fill,
-  .prob-fill,
   .compare-fill,
   .sow-plan-bar,
   .soil-gauge-fill { animation: none; }
@@ -518,3 +495,54 @@
 @media (max-width: 380px) {
   .kpi-row { grid-template-columns: 1fr; }
 }
+
+/* ------------------------------------------------------------------ insights (crop A/B/C, stage outlook, anomalies, advisory) */
+.insight-overall { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.insight-overall strong { color: var(--text); font-size: 20px; font-weight: 650; line-height: 1.3; }
+.insight-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.insight-sources { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.insight-sources > li {
+  display: flex; flex-direction: column; gap: 3px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
+}
+.insight-source-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.insight-source-title { font-size: 12.5px; color: var(--text-3); }
+.insight-source-value { font-size: 14.5px; font-weight: 600; color: var(--text); }
+.insight-sub { font-size: 12.5px; color: var(--text-3); line-height: 1.45; }
+.insight-notes { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.insight-facts { margin: 6px 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.insight-facts > div { display: grid; grid-template-columns: 140px 1fr; gap: 8px; font-size: 13px; }
+.insight-facts dt { color: var(--text-3); }
+.insight-facts dd { margin: 0; color: var(--text); }
+.insight-warning { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); margin: 8px 0 0; }
+.anomaly-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.anomaly { padding: 10px 12px; border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius); background: var(--surface); }
+.anomaly--high { border-left-color: var(--danger); }
+.anomaly--medium { border-left-color: var(--warning); }
+.anomaly--low { border-left-color: var(--border-strong); }
+.anomaly-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text); }
+.advisory-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.advisory-split > div {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
+}
+@media (max-width: 640px) {
+  .advisory-split { grid-template-columns: 1fr; }
+  .insight-facts > div { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* Punjab intelligence page */
+.pi-select { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.pi-select select {
+  font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 4px 8px; max-width: 100%;
+}
+.trend-multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 4px; }
+.trend-multiple { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.link-button {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--brand); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.link-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
+.pi-select--block { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-bottom: 8px; }
+.pi-select--block select { width: 100%; }

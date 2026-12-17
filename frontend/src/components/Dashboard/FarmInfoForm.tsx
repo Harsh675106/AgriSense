@@ -119,7 +119,7 @@ const FarmInfoForm: React.FC<FarmInfoFormProps> = ({ section, suggestedCrop, sug
             <input type="date" value={sowing} min={isoDaysAgo(400)} max={isoToday()} onChange={(e) => setSowing(e.target.value)} />
             {!sowing && suggestedSowingDate && (
               <button type="button" className="farm-info-hint" onClick={() => setSowing(suggestedSowingDate)}>
-                Use satellite estimate ({suggestedSowingDate})
+                Use estimated date ({suggestedSowingDate})
               </button>
             )}
           </label>

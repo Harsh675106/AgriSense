@@ -1,0 +1,764 @@
+{
+  "generated": "2026-12-17",
+  "datasets_dir": "backend/data",
+  "files": [
+    {
+      "file": "punjab_crop_growth_calendar.csv",
+      "exists": true,
+      "total_records": 1478,
+      "unique_records": 1478,
+      "duplicate_records": {
+        "identical_rows_except_id": 0,
+        "repeated_natural_key": 0,
+        "natural_key": [
+          "crop_name",
+          "crop_variety",
+          "season",
+          "sowing_start_date",
+          "sowing_end_date",
+          "sowing_window_label",
+          "geographic_scope",
+          "growth_stage_name"
+        ],
+        "duplicate_primary_keys": 0
+      },
+      "missing_required_columns": [],
+      "missing_value_percentage": 7.02,
+      "missing_value_percentage_by_column": {
+        "record_id": 0.0,
+        "state": 0.0,
+        "district": 0.0,
+        "district_code": 0.0,
+        "crop_name": 0.0,
+        "crop_scientific_name": 0.0,
+        "crop_variety": 0.0,
+        "season": 0.0,
+        "sowing_start_date": 1.01,
+        "sowing_end_date": 1.89,
+        "sowing_method": 0.0,
+        "emergence_min_days": 23.27,
+        "emergence_max_days": 23.27,
+        "vegetative_start_days": 6.77,
+        "vegetative_end_days": 6.77,
+        "flowering_start_days": 13.8,
+        "flowering_end_days": 13.8,
+        "grain_filling_start_days": 30.31,
+        "grain_filling_end_days": 30.31,
+        "maturity_min_days": 10.69,
+        "maturity_max_days": 10.69,
+        "expected_harvest_start": 13.19,
+        "expected_harvest_end": 14.07,
+        "growth_stage_name": 0.0,
+        "growth_stage_start_das": 6.77,
+        "growth_stage_end_das": 6.77,
+        "temperature_requirement_c": 18.0,
+        "rainfall_requirement_mm": 73.14,
+        "source_name": 0.0,
+        "source_url": 0.0,
+        "reference_year": 0.0,
+        "data_type": 0.0,
+        "confidence_level": 0.0,
+        "last_updated": 0.0,
+        "crop_group": 0.0,
+        "variety_category": 0.0,
+        "season_as_published": 0.0,
+        "sowing_window_label": 0.0,
+        "days_reference": 4.53,
+        "geographic_scope": 0.0,
+        "stage_basis": 0.0,
+        "source_page": 0.0,
+        "evidence_quote": 0.0,
+        "notes": 0.0
+      },
+      "fully_empty_columns": [],
+      "invalid_records": 0,
+      "records_with_warnings_only": 0,
+      "top_errors": [],
+      "top_warnings": [],
+      "source_coverage": {
+        "PAU Package of Practices for Crops of Punjab - Rabi 2025-26 (Vol. 42 No. 2, August 2025)": 668,
+        "PAU Package of Practices for Crops of Punjab - Kharif 2026 (Vol. 43 No. 1, March 2026)": 660,
+        "PAU Package of Practices for Cultivation of Vegetables 2021 (July 2021)": 150
+      },
+      "district_coverage": {
+        "districts_present": 0,
+        "of": 23,
+        "missing": [
+          "Amritsar",
+          "Barnala",
+          "Bathinda",
+          "Faridkot",
+          "Fatehgarh Sahib",
+          "Fazilka",
+          "Ferozepur",
+          "Gurdaspur",
+          "Hoshiarpur",
+          "Jalandhar",
+          "Kapurthala",
+          "Ludhiana",
+          "Malerkotla",
+          "Mansa",
+          "Moga",
+          "Pathankot",
+          "Patiala",
+          "Rupnagar",
+          "Sahibzada Ajit Singh Nagar",
+          "Sangrur",
+          "Shahid Bhagat Singh Nagar",
+          "Sri Muktsar Sahib",
+          "Tarn Taran"
+        ],
+        "state_wide_records": 1478
+      },
+      "year_coverage": {
+        "first": 2021,
+        "last": 2026
+      },
+      "data_types": {
+        "official_recommendation; stage days calculated": 1378,
+        "official_recommendation": 100
+      },
+      "target_records": 10000,
+      "target_met": false,
+      "validation_status": "pass",
+      "target_note": "PAU publishes state-wide recommendations: 1478 records = every published variety sowing window x growth stage. Repeating them per district would invent district differences that PAU does not publish, so it was not done."
+    },
+    {
+      "file": "punjab_district_crop_statistics.csv",
+      "exists": true,
+      "total_records": 5130,
+      "unique_records": 5130,
+      "duplicate_records": {
+        "identical_rows_except_id": 0,
+        "repeated_natural_key": 0,
+        "natural_key": [
+          "district",
+          "agricultural_year",
+          "season",
+          "crop_name"
+        ],
+        "duplicate_primary_keys": 0
+      },
+      "missing_required_columns": [],
+      "missing_value_percentage": 20.18,
+      "missing_value_percentage_by_column": {
+        "record_id": 0.0,
+        "state": 0.0,
+        "district": 0.0,
+        "district_code": 0.0,
+        "agricultural_year": 0.0,
+        "financial_year": 100.0,
+        "crop_name": 0.0,
+        "crop_scientific_name": 0.58,
+        "season": 0.0,
+        "cultivated_area_hectares": 0.0,
+        "harvested_area_hectares": 100.0,
+        "production_tonnes": 0.86,
+        "yield_kg_per_hectare": 0.0,
+        "total_cultivated_area_hectares": 0.0,
+        "crop_area_percentage": 0.0,
+        "irrigation_area_hectares": 100.0,
+        "irrigated_area_percentage": 100.0,
+        "rainfed_area_hectares": 100.0,
+        "source_name": 0.0,
+        "source_url": 0.0,
+        "publication_year": 0.0,
+        "data_type": 0.0,
+        "geographic_boundary_version": 0.0,
+        "last_updated": 0.0,
+        "district_as_published": 0.0,
+        "crop_as_published": 0.0,
+        "season_as_published": 0.0,
+        "production_unit_note": 83.68,
+        "denominator_definition": 0.0
+      },
+      "fully_empty_columns": [
+        "financial_year",
+        "harvested_area_hectares",
+        "irrigation_area_hectares",
+        "irrigated_area_percentage",
+        "rainfed_area_hectares"
+      ],
+      "invalid_records": 0,
+      "records_with_warnings_only": 0,
+      "top_errors": [],
+      "top_warnings": [],
+      "source_coverage": {
+        "DES Area, Production & Yield (APY) statistics": 4705,
+        "UPAg Complete APY Dataset (District Level)": 425
+      },
+      "district_coverage": {
+        "districts_present": 23,
+        "of": 23,
+        "missing": [],
+        "state_wide_records": 0
+      },
+      "year_coverage": {
+        "first": 1997,
+        "last": 2024
+      },
+      "data_types": {
+        "official_statistics": 5130
+      },
+      "target_records": 10000,
+      "target_met": false,
+      "validation_status": "pass",
+      "target_note": "5130 records = every district x year x season x crop figure published in DES/UPAg APY for 1997-98 to 2024-25. There are no more official district APY figures; potato, vegetables, fruits and fodder are not in APY."
+    },
+    {
+      "file": "crop_satellite_thresholds.csv",
+      "exists": true,
+      "total_records": 9287,
+      "unique_records": 9287,
+      "duplicate_records": {
+        "identical_rows_except_id": 0,
+        "repeated_natural_key": 0,
+        "natural_key": [
+          "plot_id",
+          "cycle_id",
+          "growth_stage"
+        ],
+        "duplicate_primary_keys": 0
+      },
+      "missing_required_columns": [],
+      "missing_value_percentage": 2.27,
+      "missing_value_percentage_by_column": {
+        "record_id": 0.0,
+        "state": 0.0,
+        "district": 0.0,
+        "crop_name": 0.0,
+        "crop_variety": 100.0,
+        "season": 0.0,
+        "growth_stage": 0.0,
+        "days_after_sowing_min": 0.0,
+        "days_after_sowing_max": 0.0,
+        "ndvi_min": 0.0,
+        "ndvi_max": 0.0,
+        "ndvi_mean": 0.0,
+        "evi_min": 0.0,
+        "evi_max": 0.0,
+        "evi_mean": 0.0,
+        "ndmi_min": 0.0,
+        "ndmi_max": 0.0,
+        "ndmi_mean": 0.0,
+        "ndwi_min": 0.0,
+        "ndwi_max": 0.0,
+        "ndwi_mean": 0.0,
+        "bsi_min": 0.0,
+        "bsi_max": 0.0,
+        "bsi_mean": 0.0,
+        "observation_count": 0.0,
+        "satellite_source": 0.0,
+        "spatial_resolution_m": 0.0,
+        "observation_period": 0.0,
+        "source_name": 0.0,
+        "source_url": 0.0,
+        "data_type": 0.0,
+        "confidence_level": 0.0,
+        "last_updated": 0.0,
+        "district_code": 0.0,
+        "plot_id": 0.0,
+        "cycle_id": 0.0,
+        "cycle_status": 0.0,
+        "greenup_date": 0.0,
+        "emergence_date": 0.0,
+        "peak_date": 0.0,
+        "harvest_date": 6.58,
+        "cycle_peak_ndvi": 0.0,
+        "label_basis": 0.0,
+        "days_reference": 0.0,
+        "plot_lat": 0.0,
+        "plot_lon": 0.0,
+        "retrieved": 0.0
+      },
+      "fully_empty_columns": [
+        "crop_variety"
+      ],
+      "invalid_records": 0,
+      "records_with_warnings_only": 0,
+      "top_errors": [],
+      "top_warnings": [],
+      "source_coverage": {
+        "Sentinel-2 L2A surface reflectance (Copernicus, COPERNICUS/S2_SR_HARMONIZED) with Cloud Score+, via Google Earth Engine; processed by AgriSense": 9287
+      },
+      "district_coverage": {
+        "districts_present": 22,
+        "of": 23,
+        "missing": [
+          "Malerkotla"
+        ],
+        "state_wide_records": 0
+      },
+      "year_coverage": {
+        "first": 2023,
+        "last": 2026
+      },
+      "data_types": {
+        "satellite_derived": 9287
+      },
+      "target_records": 10000,
+      "target_met": false,
+      "validation_status": "pass",
+      "target_note": "9287 records = sample plot x crop cycle x growth stage from real Sentinel-2 images. More plots would add more records; crop labels exist only where official statistics make one crop dominant."
+    },
+    {
+      "file": "crop_water_requirements.csv",
+      "exists": true,
+      "total_records": 24544,
+      "unique_records": 24544,
+      "duplicate_records": {
+        "identical_rows_except_id": 0,
+        "repeated_natural_key": 0,
+        "natural_key": [
+          "district",
+          "crop_name",
+          "crop_variety",
+          "season",
+          "sowing_date_used",
+          "growth_stage",
+          "soil_type"
+        ],
+        "duplicate_primary_keys": 0
+      },
+      "missing_required_columns": [],
+      "missing_value_percentage": 4.51,
+      "missing_value_percentage_by_column": {
+        "record_id": 0.0,
+        "state": 0.0,
+        "district": 0.0,
+        "crop_name": 0.0,
+        "crop_variety": 0.0,
+        "season": 0.0,
+        "growth_stage": 0.0,
+        "days_after_sowing_min": 0.0,
+        "days_after_sowing_max": 0.0,
+        "crop_coefficient_kc": 0.0,
+        "reference_evapotranspiration_mm_day": 0.0,
+        "crop_evapotranspiration_mm_day": 0.0,
+        "water_requirement_mm": 0.0,
+        "irrigation_interval_days": 53.31,
+        "irrigation_depth_mm": 7.5,
+        "rainfall_requirement_mm": 100.0,
+        "soil_type": 0.0,
+        "soil_water_holding_capacity": 7.5,
+        "root_depth_cm": 0.0,
+        "temperature_min_c": 0.0,
+        "temperature_max_c": 0.0,
+        "source_name": 0.0,
+        "source_url": 0.0,
+        "reference_year": 0.0,
+        "data_type": 0.0,
+        "confidence_level": 0.0,
+        "last_updated": 0.0,
+        "district_code": 0.0,
+        "sowing_date_used": 0.0,
+        "stage_start_date": 0.0,
+        "stage_end_date": 0.0,
+        "mean_rainfall_mm": 0.0,
+        "effective_rainfall_mm": 0.0,
+        "net_irrigation_requirement_mm": 0.0,
+        "depletion_fraction_p": 7.5,
+        "kc_source": 0.0,
+        "stage_length_source": 0.0,
+        "climate_years": 0.0,
+        "method_note": 0.0
+      },
+      "fully_empty_columns": [
+        "rainfall_requirement_mm"
+      ],
+      "invalid_records": 0,
+      "records_with_warnings_only": 0,
+      "top_errors": [],
+      "top_warnings": [],
+      "source_coverage": {
+        "FAO Irrigation and Drainage Paper 56: Crop evapotranspiration (Allen, Pereira, Raes & Smith, 1998); PAU Package of Practices for Crops of Punjab - Rabi 2025-26 (Vol. 42 No. 2, August 2025); NASA POWER daily point data (community AG), MERRA-2 meteorology and CERES/FLASHFlux solar radiation; SoilGrids 2.0 (Poggio et al. 2021, SOIL 7: 217-240), 250 m, via the Earth Engine community catalog": 12496,
+        "FAO Irrigation and Drainage Paper 56: Crop evapotranspiration (Allen, Pereira, Raes & Smith, 1998); PAU Package of Practices for Crops of Punjab - Kharif 2026 (Vol. 43 No. 1, March 2026); NASA POWER daily point data (community AG), MERRA-2 meteorology and CERES/FLASHFlux solar radiation; SoilGrids 2.0 (Poggio et al. 2021, SOIL 7: 217-240), 250 m, via the Earth Engine community catalog": 9408,
+        "FAO Irrigation and Drainage Paper 56: Crop evapotranspiration (Allen, Pereira, Raes & Smith, 1998); PAU Package of Practices for Cultivation of Vegetables 2021 (July 2021); NASA POWER daily point data (community AG), MERRA-2 meteorology and CERES/FLASHFlux solar radiation; SoilGrids 2.0 (Poggio et al. 2021, SOIL 7: 217-240), 250 m, via the Earth Engine community catalog": 2640
+      },
+      "district_coverage": {
+        "districts_present": 23,
+        "of": 23,
+        "missing": [],
+        "state_wide_records": 0
+      },
+      "year_coverage": {
+        "first": 2022,
+        "last": 2025
+      },
+      "data_types": {
+        "calculated": 24544
+      },
+      "target_records": 10000,
+      "target_met": true,
+      "validation_status": "pass"
+    },
+    {
+      "file": "soil_properties.csv",
+      "exists": true,
+      "total_records": 11472,
+      "unique_records": 11472,
+      "duplicate_records": {
+        "identical_rows_except_id": 0,
+        "repeated_natural_key": 0,
+        "natural_key": [
+          "latitude",
+          "longitude"
+        ],
+        "duplicate_primary_keys": 0
+      },
+      "missing_required_columns": [],
+      "missing_value_percentage": 16.24,
+      "missing_value_percentage_by_column": {
+        "record_id": 0.0,
+        "state": 0.0,
+        "district": 0.0,
+        "district_code": 0.0,
+        "soil_mapping_unit": 0.0,
+        "soil_type": 0.0,
+        "soil_texture": 0.0,
+        "sand_percentage": 0.0,
+        "silt_percentage": 0.0,
+        "clay_percentage": 0.0,
+        "soil_ph": 0.0,
+        "electrical_conductivity": 100.0,
+        "organic_carbon_percentage": 0.44,
+        "available_nitrogen": 100.0,
+        "available_phosphorus": 100.0,
+        "available_potassium": 100.0,
+        "bulk_density": 0.44,
+        "field_capacity": 0.0,
+        "permanent_wilting_point": 0.0,
+        "available_water_capacity": 0.0,
+        "infiltration_rate": 0.0,
+        "drainage_class": 100.0,
+        "soil_depth_cm": 100.0,
+        "latitude": 0.0,
+        "longitude": 0.0,
+        "geographical_source": 0.0,
+        "source_name": 0.0,
+        "source_url": 0.0,
+        "reference_year": 0.0,
+        "data_type": 0.0,
+        "confidence_level": 0.0,
+        "last_updated": 0.0,
+        "depth_interval_cm": 0.0,
+        "total_nitrogen_g_per_kg": 0.0,
+        "cec_cmol_per_kg": 0.0,
+        "land_cover_worldcover_2021": 0.0,
+        "derivation": 0.0
+      },
+      "fully_empty_columns": [
+        "electrical_conductivity",
+        "available_nitrogen",
+        "available_phosphorus",
+        "available_potassium",
+        "drainage_class",
+        "soil_depth_cm"
+      ],
+      "invalid_records": 0,
+      "records_with_warnings_only": 0,
+      "top_errors": [],
+      "top_warnings": [],
+      "source_coverage": {
+        "SoilGrids 2.0 (Poggio et al. 2021, SOIL 7: 217-240), 250 m, via the Earth Engine community catalog": 11472
+      },
+      "district_coverage": {
+        "districts_present": 22,
+        "of": 23,
+        "missing": [
+          "Malerkotla"
+        ],
+        "state_wide_records": 0
+      },
+      "year_coverage": {
+        "first": 2021,
+        "last": 2021
+      },
+      "data_types": {
+        "digital_soil_map": 11472
+      },
+      "target_records": 10000,
+      "target_met": true,
+      "validation_status": "pass"
+    },
+    {
+      "file": "weather_observations.csv",
+      "exists": true,
+      "total_records": 41607,
+      "unique_records": 41607,
+      "duplicate_records": {
+        "identical_rows_except_id": 0,
+        "repeated_natural_key": 0,
+        "natural_key": [
+          "district",
+          "observation_date",
+          "data_provider"
+        ],
+        "duplicate_primary_keys": 0
+      },
+      "missing_required_columns": [],
+      "missing_value_percentage": 4.17,
+      "missing_value_percentage_by_column": {
+        "record_id": 0.0,
+        "state": 0.0,
+        "district": 0.0,
+        "district_code": 0.0,
+        "observation_date": 0.0,
+        "latitude": 0.0,
+        "longitude": 0.0,
+        "elevation_m": 0.0,
+        "temperature_min_c": 0.0,
+        "temperature_max_c": 0.0,
+        "temperature_mean_c": 0.0,
+        "relative_humidity_percentage": 0.0,
+        "rainfall_mm": 0.0,
+        "wind_speed_kmh": 0.0,
+        "solar_radiation_mj_m2": 0.11,
+        "evapotranspiration_mm": 100.0,
+        "reference_et_mm": 0.11,
+        "cloud_cover_percentage": 4.2,
+        "weather_condition": 3.97,
+        "record_period": 0.0,
+        "point_basis": 0.0,
+        "data_provider": 0.0,
+        "source_url": 0.0,
+        "data_type": 0.0,
+        "et0_method": 0.0,
+        "last_updated": 0.0
+      },
+      "fully_empty_columns": [
+        "evapotranspiration_mm"
+      ],
+      "invalid_records": 0,
+      "records_with_warnings_only": 0,
+      "top_errors": [],
+      "top_warnings": [],
+      "source_coverage": {
+        "NASA POWER daily point data (community AG), MERRA-2 meteorology and CERES/FLASHFlux solar radiation": 41607
+      },
+      "district_coverage": {
+        "districts_present": 23,
+        "of": 23,
+        "missing": [],
+        "state_wide_records": 0
+      },
+      "year_coverage": {
+        "first": 2022,
+        "last": 2026
+      },
+      "data_types": {
+        "reanalysis": 41607
+      },
+      "target_records": 10000,
+      "target_met": true,
+      "validation_status": "pass"
+    },
+    {
+      "file": "crop_ground_truth.csv",
+      "exists": true,
+      "total_records": 1,
+      "unique_records": 1,
+      "duplicate_records": {
+        "identical_rows_except_id": 0,
+        "repeated_natural_key": 0,
+        "natural_key": [
+          "field_id",
+          "observation_date"
+        ],
+        "duplicate_primary_keys": 0
+      },
+      "missing_required_columns": [],
+      "missing_value_percentage": 43.33,
+      "missing_value_percentage_by_column": {
+        "record_id": 0.0,
+        "field_id": 0.0,
+        "state": 0.0,
+        "district": 0.0,
+        "village": 100.0,
+        "latitude": 0.0,
+        "longitude": 0.0,
+        "field_area_hectares": 0.0,
+        "crop_name": 100.0,
+        "crop_variety": 100.0,
+        "season": 0.0,
+        "sowing_date": 0.0,
+        "emergence_date": 100.0,
+        "vegetative_date": 100.0,
+        "flowering_date": 100.0,
+        "maturity_date": 100.0,
+        "harvest_date": 100.0,
+        "soil_type": 100.0,
+        "irrigation_method": 100.0,
+        "observation_date": 0.0,
+        "observed_growth_stage": 100.0,
+        "observation_method": 0.0,
+        "farmer_confirmed": 0.0,
+        "verification_status": 0.0,
+        "source_name": 0.0,
+        "source_url": 100.0,
+        "data_type": 0.0,
+        "last_updated": 0.0,
+        "last_irrigation_date": 100.0,
+        "coordinate_precision": 0.0
+      },
+      "fully_empty_columns": [
+        "village",
+        "crop_name",
+        "crop_variety",
+        "emergence_date",
+        "vegetative_date",
+        "flowering_date",
+        "maturity_date",
+        "harvest_date",
+        "soil_type",
+        "irrigation_method",
+        "observed_growth_stage",
+        "source_url",
+        "last_irrigation_date"
+      ],
+      "invalid_records": 0,
+      "records_with_warnings_only": 0,
+      "top_errors": [],
+      "top_warnings": [],
+      "source_coverage": {
+        "AgriSense application database (farmer-entered field details)": 1
+      },
+      "district_coverage": {
+        "districts_present": 1,
+        "of": 23,
+        "missing": [
+          "Amritsar",
+          "Barnala",
+          "Bathinda",
+          "Faridkot",
+          "Fatehgarh Sahib",
+          "Fazilka",
+          "Ferozepur",
+          "Gurdaspur",
+          "Hoshiarpur",
+          "Jalandhar",
+          "Kapurthala",
+          "Malerkotla",
+          "Mansa",
+          "Moga",
+          "Pathankot",
+          "Patiala",
+          "Rupnagar",
+          "Sahibzada Ajit Singh Nagar",
+          "Sangrur",
+          "Shahid Bhagat Singh Nagar",
+          "Sri Muktsar Sahib",
+          "Tarn Taran"
+        ],
+        "state_wide_records": 0
+      },
+      "year_coverage": {
+        "first": 2026,
+        "last": 2026
+      },
+      "data_types": {
+        "farmer_reported": 1
+      },
+      "target_records": 10000,
+      "target_met": false,
+      "validation_status": "pass",
+      "target_note": "Only 1 genuine farmer-entered record(s) exist in the AgriSense database, and none is field-verified. No open, verified Punjab field-level crop dataset was found; synthetic records were not created."
+    },
+    {
+      "file": "crop_prediction_history.csv",
+      "exists": true,
+      "total_records": 15212,
+      "unique_records": 15212,
+      "duplicate_records": {
+        "identical_rows_except_id": 0,
+        "repeated_natural_key": 0,
+        "natural_key": [
+          "field_id",
+          "observation_date"
+        ],
+        "duplicate_primary_keys": 0
+      },
+      "missing_required_columns": [],
+      "missing_value_percentage": 9.0,
+      "missing_value_percentage_by_column": {
+        "prediction_id": 0.0,
+        "field_id": 0.0,
+        "state": 0.0,
+        "district": 0.0,
+        "latitude": 0.0,
+        "longitude": 0.0,
+        "observation_date": 0.0,
+        "satellite_name": 0.0,
+        "crop_season": 1.81,
+        "predicted_crop": 75.14,
+        "previous_crop": 19.97,
+        "expected_crop": 4.21,
+        "detected_growth_stage": 0.0,
+        "expected_growth_stage": 54.0,
+        "ndvi_value": 0.0,
+        "evi_value": 0.0,
+        "ndmi_value": 0.0,
+        "ndwi_value": 0.0,
+        "bsi_value": 0.0,
+        "canopy_cover_percentage": 0.0,
+        "dense_canopy_percentage": 0.0,
+        "sparse_canopy_percentage": 0.0,
+        "bare_soil_percentage": 0.0,
+        "water_percentage": 0.0,
+        "valid_pixel_count": 0.0,
+        "cloud_cover_percentage": 0.0,
+        "crop_confidence_score": 75.14,
+        "growth_stage_confidence_score": 100.0,
+        "prediction_method": 0.0,
+        "model_version": 0.0,
+        "validation_status": 0.0,
+        "source_image_id": 0.0,
+        "last_updated": 0.0,
+        "other_percentage": 0.0,
+        "processing_date": 0.0,
+        "unit_type": 0.0,
+        "crop_identification_status": 0.0,
+        "expected_crop_share_pct": 4.21,
+        "cycle_status": 0.0,
+        "greenup_date": 51.6,
+        "days_since_greenup": 51.6,
+        "plot_total_pixels": 0.0,
+        "prediction_mode": 0.0,
+        "source_name": 0.0,
+        "source_url": 0.0,
+        "reported_crop": 0.0,
+        "reported_crop_basis": 0.0,
+        "reported_crop_probability": 3.1,
+        "reported_crop_confidence": 0.0
+      },
+      "fully_empty_columns": [
+        "growth_stage_confidence_score"
+      ],
+      "invalid_records": 0,
+      "records_with_warnings_only": 0,
+      "top_errors": [],
+      "top_warnings": [],
+      "source_coverage": {
+        "Sentinel-2 L2A (COPERNICUS/S2_SR_HARMONIZED) + Cloud Score+; DES/UPAg district statistics; PAU calendar": 15212
+      },
+      "district_coverage": {
+        "districts_present": 22,
+        "of": 23,
+        "missing": [
+          "Malerkotla"
+        ],
+        "state_wide_records": 0
+      },
+      "year_coverage": {
+        "first": 2026,
+        "last": 2026
+      },
+      "data_types": {
+        "": 15212
+      },
+      "target_records": 10000,
+      "target_met": true,
+      "validation_status": "pass"
+    }
+  ]
+}

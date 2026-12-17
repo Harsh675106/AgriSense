@@ -254,8 +254,6 @@ class WeatherService:
         except (TypeError, ValueError):
             fetched_dt = now_dt
         notes = [data.get("_stale_note")]
-        if model != PRIMARY_MODEL:
-            notes.append("ECMWF IFS was unavailable; this forecast comes from Open-Meteo's best-match models.")
 
         metadata = ModelMetadata(
             model_code=model,
@@ -419,13 +417,13 @@ class WeatherService:
         if et0_today is None:
             et0_interp = None
         elif et0_today < 2.0:
-            et0_interp = "Low evaporative demand today."
+            et0_interp = "Fields lose little water to the air today."
         elif et0_today < 5.0:
-            et0_interp = "Moderate evaporative demand today."
+            et0_interp = "Fields lose a moderate amount of water to the air today."
         elif et0_today < 7.5:
-            et0_interp = "High evaporative demand today."
+            et0_interp = "Fields lose a lot of water to the air today."
         else:
-            et0_interp = "Very high evaporative demand today."
+            et0_interp = "Fields lose a very large amount of water to the air today."
 
         cur_vpd = at_cur("vapour_pressure_deficit", 2)
         if cur_vpd is None:
@@ -439,8 +437,8 @@ class WeatherService:
             et0_trend=[{"date": d.formatted_date[:6], "day": d.day_name[:3], "et0": d.et0_fao_sum, "rain": d.precipitation_sum} for d in week],
             soil_moisture_levels=soil_moisture,
             soil_moisture_note=(
-                f"Model estimate ({metadata.primary_model}), averaged over a grid cell of {metadata.grid_resolution}. "
-                "It does not include irrigation and is not a measurement of your field."
+                "Estimate for your area, not a reading from your field. It does not include irrigation, "
+                "so an irrigated field is wetter than this."
             ),
             soil_temperatures=soil_temps,
             current_vpd_kpa=cur_vpd,
@@ -468,11 +466,11 @@ class WeatherService:
             return round(rain - et0, 1) if rain is not None and et0 is not None else None
 
         if rain_48h is None or et0_48h is None:
-            headline = "Rain and evaporation totals for the next 48 hours are not available."
+            headline = "Rain and water loss for the next 48 hours are not available."
         elif rain_48h < 1.0:
-            headline = f"Little or no rain in the next 48 hours ({rain_48h:.1f} mm); reference evaporation is {et0_48h:.1f} mm."
+            headline = f"Little or no rain in the next 48 hours ({rain_48h:.1f} mm); fields lose about {et0_48h:.1f} mm to the air."
         else:
-            headline = f"About {rain_48h:.0f} mm of rain in the next 48 hours against {et0_48h:.1f} mm of reference evaporation."
+            headline = f"About {rain_48h:.0f} mm of rain in the next 48 hours against about {et0_48h:.1f} mm of water lost to the air."
 
         water_outlook = WaterOutlook(
             hours_covered_48h=len(rain48),

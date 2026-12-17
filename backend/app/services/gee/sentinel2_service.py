@@ -73,7 +73,12 @@ def calculate_indices(image: ee.Image) -> ee.Image:
     ndre = image.normalizedDifference(["B8A", "B5"]).rename("NDRE")
     gndvi = image.normalizedDifference(["B8", "B3"]).rename("GNDVI")
     savi = image.expression("((NIR - RED) / (NIR + RED + 0.5)) * 1.5", {"NIR": nir, "RED": red}).rename("SAVI")
-    return image.addBands([ndvi, evi, ndwi, ndmi, ndre, gndvi, savi])
+    # Bare Soil Index (Rikimaru, Roy & Miyatake 2002): high over bare soil, low over canopy
+    bsi = image.expression(
+        "((SWIR1 + RED) - (NIR + BLUE)) / ((SWIR1 + RED) + (NIR + BLUE))",
+        {"SWIR1": image.select("B11").multiply(0.0001), "RED": red, "NIR": nir, "BLUE": blue},
+    ).rename("BSI")
+    return image.addBands([ndvi, evi, ndwi, ndmi, ndre, gndvi, savi, bsi])
 
 
 def s2_collection(geom: ee.Geometry) -> ee.ImageCollection:

@@ -204,19 +204,19 @@ async def _awaiting_crop_advice(
 
     first_days = (params or {}).get("first_irrigation_days")
     if params and params.get("water_method") == "ponded":
-        headline = f"{season} sowing time: no crop visible yet. Paddy is transplanted into a puddled, flooded field."
+        headline = f"{season} sowing time. Paddy is transplanted into a puddled, flooded field."
         reasons.append("PAU: keep about 5 cm of standing water for the first two weeks after transplanting, then re-flood 2 days after the ponded water has soaked in.")
     elif first_days:
         sown_after = date.fromisoformat(context.get("likely_sown_after") or context["sowing_period"]["start_date"])
         out["first_irrigation_by_sowing_date"] = first_irrigation_schedule(first_days, sown_after, today)
-        headline = (f"{season} sowing time: no crop visible yet. If you have sown {crop.lower()}, "
+        headline = (f"{season} sowing time. If you have sown {crop.lower()}, "
                     f"give the first irrigation {first_days[0]}-{first_days[1]} days after sowing.")
         reasons.append(
             f"PAU recommends the first irrigation of {crop.lower()} at crown root initiation, {first_days[0]}-{first_days[1]} days after sowing; "
             "it is needed for root development even when the soil still holds water. Cool weather can delay it by a few days."
         )
     else:
-        headline = f"{season} sowing time: no crop visible yet. Tell us the crop and sowing date for an irrigation schedule."
+        headline = f"{season} sowing time. Tell us the crop and sowing date for an irrigation schedule."
 
     if soil is not None and params and params.get("water_method") != "ponded":
         net = round(available_water_mm(soil["profile"], PRE_SOWING_DEPTH_M))

@@ -1,6 +1,5 @@
 import React from "react";
 import { ChevronDown, Droplet } from "lucide-react";
-import { fmtProb } from "../../utils/analysisMappers";
 import { STRESS_LEVEL_COLORS, STRESS_LEVELS } from "../../utils/mapClasses";
 import "./Visuals.css";
 
@@ -62,34 +61,6 @@ export const Meter: React.FC<MeterProps> = ({ value, max = 1, color = "var(--viz
       aria-valuenow={known ? (value as number) : undefined}
     >
       {known && <span className="viz-meter-fill" style={{ width: `${frac * 100}%`, background: color }} />}
-    </div>
-  );
-};
-
-/* ------------------------------------------------------------------ probability list */
-interface ProbItem {
-  label: string;
-  value: number;
-}
-
-/** Ranked horizontal bars, largest first: the estimate and its alternatives on one baseline. */
-export const ProbabilityList: React.FC<{ items: ProbItem[]; caption?: string }> = ({ items, caption }) => {
-  if (!items.length) return null;
-  return (
-    <div className="prob-list" role="list" aria-label={caption || "Crop probabilities"}>
-      {items.map((item, i) => (
-        <div key={item.label} className={`prob-row ${i === 0 ? "is-top" : ""}`} role="listitem">
-          <span className="prob-name">{item.label}</span>
-          <span className="prob-track">
-            <span
-              className="prob-fill"
-              style={{ width: `${Math.max(item.value * 100, item.value > 0 ? 1.5 : 0)}%` }}
-            />
-          </span>
-          <span className="prob-value">{fmtProb(item.value)}</span>
-        </div>
-      ))}
-      {caption && <span className="viz-caption">{caption}</span>}
     </div>
   );
 };
@@ -209,7 +180,7 @@ export const StageTimeline: React.FC<{ schedule?: Schedule | null; day?: number 
             const width = ((s.end_day - s.start_day) / total) * 100;
             const active = today !== null && today >= s.start_day && (today < s.end_day || s === schedule.fao_stages[schedule.fao_stages.length - 1]);
             return (
-              <span key={s.name} className={`fao-seg ${active ? "is-active" : ""}`} style={{ width: `${width}%` }} title={`FAO-56 ${s.name}: day ${s.start_day}–${s.end_day}`}>
+              <span key={s.name} className={`fao-seg ${active ? "is-active" : ""}`} style={{ width: `${width}%` }} title={`${s.name}: day ${s.start_day}–${s.end_day}`}>
                 {width >= 14 ? FAO_SHORT[s.name] || s.name : ""}
               </span>
             );
@@ -258,7 +229,7 @@ interface Part {
 }
 
 /** One whole split into parts (shares printed where they fit); a legend names the parts. */
-export const SegmentedBar: React.FC<{ parts: Part[]; label: string }> = ({ parts, label }) => {
+export const SegmentedBar: React.FC<{ parts: Part[]; label: string; showAllShares?: boolean }> = ({ parts, label, showAllShares = false }) => {
   const total = parts.reduce((s, p) => s + p.value, 0);
   if (!total) return null;
   const shown = parts.filter((p) => p.value > 0);
@@ -281,7 +252,7 @@ export const SegmentedBar: React.FC<{ parts: Part[]; label: string }> = ({ parts
             <span key={p.label} className={`viz-legend-item ${p.value ? "" : "is-zero"}`}>
               <i className="viz-legend-key viz-legend-key--bar" style={{ ["--key" as any]: p.color }} />
               {p.label}
-              {p.value > 0 && pct < 12 ? ` ${Math.round(pct)}%` : ""}
+              {p.value > 0 && (showAllShares || pct < 12) ? ` ${showAllShares ? pct.toFixed(1).replace(/\.0$/, "") : Math.round(pct)}%` : ""}
             </span>
           );
         })}

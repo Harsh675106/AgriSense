@@ -121,3 +121,24 @@ def test_young_crop_that_levels_off_is_not_called_peak():
     assert result["current"]["age_days"] < 35
     assert result["status"] == "growing"
     assert "levelled off" in result["status_text"]
+
+
+def test_early_rabi_greenup_argues_against_wheat():
+    # green-up in mid-September: before PAU's earliest wheat window (10 Oct), like potato, toria or fodder
+    early = {"season": "Rabi", "greenup_start_date": "2025-09-12", "emergence_date": "2025-09-28", "peak_date": "2025-11-20",
+             "peak_ndvi": 0.8, "ongoing": True, "recent_slope_per_day": 0.001}
+    timely = dict(early, greenup_start_date="2025-11-10", emergence_date="2025-11-25", peak_date="2025-12-15")
+    p_early = classify_cycle(early, [], "Ludhiana")
+    p_timely = classify_cycle(timely, [], "Ludhiana")
+    wheat = lambda r: r["probability"] if r["label"] == "Wheat" else next((a["probability"] for a in r["alternatives"] if a["label"] == "Wheat"), 0)
+    assert wheat(p_early) < wheat(p_timely)
+    assert any("earliest wheat sowing" in e["text"] for e in p_early["evidence"])
+
+
+def test_zaid_cycle_gets_a_calendar_estimate():
+    zaid = {"season": "Zaid", "greenup_start_date": "2026-03-28", "emergence_date": "2026-04-08", "peak_date": "2026-05-15",
+            "peak_ndvi": 0.7, "ongoing": True}
+    r = classify_cycle(zaid, [], "Ludhiana")
+    if r["status"] == "not_determinable":
+        pytest.skip("crop calendar dataset not present")
+    assert r["basis"] == "crop_calendar" and r["label"] and r["probability"] is None and r["needs_confirmation"]

@@ -1,0 +1,103 @@
+{
+  "generated": "2026-12-17T11:27:55Z",
+  "model_version": "agrisense-2026.12 (crop cycles + Bayes crop type + PAU calendar)",
+  "validation_status": "not validated",
+  "minimum_verified_records": 30,
+  "summary": "Not validated. There are 1 ground-truth record(s) (0 field-verified, 1 farmer-reported), and at least 30 field-verified records paired with predictions are needed before an accuracy figure means anything. Until then the crop shown in the app is a labelled best estimate (farmer entry, satellite evidence, district statistics or the PAU calendar) with its basis and confidence, and no accuracy percentage is claimed.",
+  "ground_truth": {
+    "records": 1,
+    "verified": 0,
+    "farmer_reported": 1,
+    "paired_with_prediction": 0,
+    "pairing_rule": "same field_id, latest prediction on or before the observation date (≤ 20 days)"
+  },
+  "crop_type": {
+    "verified": {
+      "n": 0,
+      "accuracy": null,
+      "meaningful": false,
+      "brier_score": null,
+      "reliability": [],
+      "records_without_crop_name": 0
+    },
+    "farmer_reported": {
+      "n": 0,
+      "accuracy": null,
+      "meaningful": false,
+      "brier_score": null,
+      "reliability": [],
+      "records_without_crop_name": 0
+    }
+  },
+  "sowing_date": {
+    "verified": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null,
+      "meaningful": false,
+      "definition": "satellite green-up start minus reported sowing date, days"
+    },
+    "farmer_reported": {
+      "n": 0,
+      "mae": null,
+      "rmse": null,
+      "bias": null,
+      "meaningful": false,
+      "definition": "satellite green-up start minus reported sowing date, days"
+    }
+  },
+  "growth_stage": {
+    "verified": {
+      "n": 0,
+      "accuracy": null,
+      "meaningful": false
+    },
+    "farmer_reported": {
+      "n": 0,
+      "accuracy": null,
+      "meaningful": false
+    }
+  },
+  "internal_consistency": {
+    "available": true,
+    "plots": 330,
+    "predictions": 15212,
+    "dates": {
+      "first": "2026-04-21",
+      "last": "2026-12-14"
+    },
+    "status_counts": {
+      "expected": 7094,
+      "estimated": 4143,
+      "probable": 3782,
+      "harvested": 193
+    },
+    "reported_crop_basis_counts": {
+      "district_statistics": 9552,
+      "satellite_and_statistics": 5188,
+      "crop_calendar": 472
+    },
+    "share_with_a_reported_crop_pct": 100.0,
+    "share_satellite_probable_pct": 24.9,
+    "satellite_probable_agrees_with_district_expectation_pct": 93.4,
+    "reported_crop_changes_within_a_cycle_pct": 0.6,
+    "note": "Sample plots are 70 m squares on ESA WorldCover cropland, not farm fields, and have no field-verified crop. Agreement with the district expectation is partly built in (the district share is the prior), so it is not accuracy."
+  },
+  "anecdotal": [
+    "On 16 Dec 2026 the app's satellite green-up date for field FLD-2026-000001 (Ludhiana) was 24 Nov 2026, the sowing date the farmer entered. One field is an example, not a validation; it is not in the metrics because the prediction history covers the sample plots, not app fields."
+  ],
+  "what_is_needed": [
+    "Field-visit records (crop, sowing date, stage on a date) for at least 30 fields, ideally 100+ across districts and both seasons.",
+    "Farmer confirmations collected in the app (Farm details form) can be exported to crop_ground_truth.csv; they count as farmer-reported, not verified, unless a field visit checks them.",
+    "Re-run: python -m evaluation.run_evaluation (from backend/)."
+  ],
+  "metrics_computed_when_data_exist": [
+    "confusion matrix",
+    "accuracy",
+    "precision / recall / F1 per crop (macro and weighted)",
+    "sowing-date MAE / RMSE / bias (days)",
+    "growth-stage accuracy",
+    "Brier score and reliability table of the crop probability"
+  ]
+}

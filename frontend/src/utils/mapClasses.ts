@@ -8,7 +8,11 @@ export const CANOPY_COLORS: Record<string, string> = {
   "Sparse canopy": "#a3e635",
   "Bare soil": "#a16207",
   Water: "#2563eb",
+  "Other / unclassified": "#6d28d9",
 };
+// Pixels removed by the cloud masks: drawn on the map, never counted in the class shares.
+export const MASKED_LABEL = "Not visible (cloud or shadow)";
+export const MASKED_COLOR = "#e5e7eb";
 
 // Within-field leaf water compared with the field's own median: backend property `relative_class`
 export const RELATIVE_MOISTURE_COLORS: Record<string, string> = {
@@ -29,9 +33,9 @@ export const STRESS_LEVEL_COLORS: Record<string, string> = {
   "Severe Stress": "#7e1f17",
 };
 
-export const canopyColor = (cls?: string | null) => (cls && CANOPY_COLORS[cls]) || NO_DATA_COLOR;
+export const canopyColor = (cls?: string | null) =>
+  cls === MASKED_LABEL ? MASKED_COLOR : (cls && CANOPY_COLORS[cls]) || NO_DATA_COLOR;
 export const relativeMoistureColor = (cls?: string | null) => (cls && RELATIVE_MOISTURE_COLORS[cls]) || NO_DATA_COLOR;
-export const stressLevelColor = (level?: string | null) => (level && STRESS_LEVEL_COLORS[level]) || NO_DATA_COLOR;
 
 export type OverlayMode = "canopy" | "moisture";
 

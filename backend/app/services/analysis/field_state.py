@@ -73,7 +73,7 @@ def _farmer_confirmation(field: Any, cycles: Dict[str, Any], today: date) -> Dic
         harvest = (previous or {}).get("harvest_date")
         if (today - sown).days <= 60 and (harvest is None or sown > date.fromisoformat(harvest)):
             return {**info, "status": "valid", "note": "Sown recently; the crop is not yet visible from space."}
-        return {**info, "status": "stale", "reason": f"Your saved crop (sown {sowing}) has since been harvested according to the satellite images."}
+        return {**info, "status": "stale", "reason": f"Your saved crop (sown {sowing}) appears to have been harvested. Please enter the new crop and its sowing date."}
     # crop without a sowing date: valid if saved during the current crop
     if current and updated is not None:
         start = date.fromisoformat(current.get("greenup_start_date") or current.get("first_green_date"))
@@ -125,13 +125,17 @@ async def build_field_state(field: Any, *, today: Optional[date] = None) -> Dict
     previous_crop = classify_cycle(previous, clean, district) if previous else None
     confirmation = _farmer_confirmation(field, cycles, today)
 
-    # Crop used downstream: farmer's confirmation first, then a confident estimate.
+    # Crop used downstream: farmer's confirmation first, otherwise the best estimate for the crop on the field
+    # (satellite evidence + district statistics + PAU calendar). An estimate below CONFIRMED_PROBABILITY is still
+    # used, so every crop gets a stage and crop-specific water advice; its basis and probability travel with it
+    # and the advice states the assumption.
     crop: Optional[str] = None
     crop_basis: Optional[str] = None
+    crop_probability: Optional[float] = None
     if confirmation["status"] == "valid" and confirmation.get("crop"):
         crop, crop_basis = confirmation["crop"], "farmer_confirmed"
-    elif detected and detected.get("label") and detected["probability"] >= CONFIRMED_PROBABILITY and not detected.get("low_canopy"):
-        crop, crop_basis = detected["label"], detected["basis"]
+    elif detected and detected.get("label"):
+        crop, crop_basis, crop_probability = detected["label"], detected["basis"], detected.get("probability")
 
     sowing_date: Optional[str] = None
     sowing_basis: Optional[str] = None
@@ -180,6 +184,9 @@ async def build_field_state(field: Any, *, today: Optional[date] = None) -> Dict
         "confirmation": confirmation,
         "crop": crop,
         "crop_basis": crop_basis,
+        "crop_probability": crop_probability,
+        "crop_confident": crop_basis == "farmer_confirmed" or (
+            crop_probability is not None and crop_probability >= CONFIRMED_PROBABILITY and not (detected or {}).get("low_canopy")),
         "sowing_date": sowing_date,
         "sowing_basis": sowing_basis,
         "stage": stage,

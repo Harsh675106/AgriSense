@@ -12,13 +12,14 @@ from typing import Any, Dict, List, Optional
 
 from app.services.analysis.bhoonidhi_service import BhoonidhiService
 from app.services.analysis.district_crop_prior_service import DistrictCropPriorService
+from app.services.agricultural_intelligence import field_insights
 from app.services.analysis.field_state import build_field_state
 from app.services.gee.field_maps import canopy_map
 from app.services.irrigation.irrigation_service import canopy_cover
 
 logger = logging.getLogger("agrisense.analysis.crop")
 
-INDEX_KEYS = ("NDVI", "EVI", "NDMI", "NDWI", "SAVI", "GNDVI", "NDRE")
+INDEX_KEYS = ("NDVI", "EVI", "NDMI", "NDWI", "SAVI", "GNDVI", "NDRE", "BSI")
 
 
 def _data_quality(clean_count: int, latest_age_days: int) -> str:
@@ -124,6 +125,61 @@ def _crop_prediction(state: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
+def _insights(state: Dict[str, Any]) -> Dict[str, Any]:
+    """Crop A/B/C split, stage outlook and anomaly checks; a failure here never breaks the crop analysis."""
+    out: Dict[str, Any] = {}
+    for key, fn in (("crop_identification", field_insights.crop_identification),
+                    ("stage_outlook", field_insights.stage_outlook),
+                    ("anomalies", field_insights.detect_anomalies)):
+        try:
+            out[key] = fn(state)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("%s failed: %s", key, exc)
+            out[key] = {"error": "Not available for this analysis."}
+    return out
+
+
+def _canopy_cover(classification_map: Dict[str, Any], latest: Dict[str, Any], fractional_cover: Optional[float]) -> Dict[str, Any]:
+    """Green canopy cover = dense + sparse canopy share of the clear pixels of the map's image (one classification)."""
+    stats = (classification_map or {}).get("stats")
+    out: Dict[str, Any] = {
+        "date": latest["date"],
+        "basis": "measured",
+        "method": "Share of the field's clear 10 m pixels with NDVI >= 0.2 (dense canopy NDVI >= 0.5 plus sparse canopy 0.2-0.5) "
+                  "on the latest clear Sentinel-2 image; cloud, shadow and no-data pixels are excluded.",
+        # A different quantity, kept for reference only: sub-pixel fractional vegetation cover from the field-mean NDVI,
+        # used for the FAO-56 crop coefficient when the crop is unknown. It is not a share of pixels.
+        "fractional_vegetation_cover": {
+            "value": fractional_cover,
+            "field_mean_ndvi": latest.get("NDVI"),
+            "method": "Carlson & Ripley (1997): ((NDVI - 0.15) / (0.90 - 0.15))^2 of the field-mean NDVI (edge excluded)",
+        },
+    }
+    if not stats:
+        out.update(value=None, status="not_available", message=(classification_map or {}).get("message") or "The canopy map could not be generated.")
+        return out
+    if stats.get("status") != "ok":
+        out.update(value=None, status=stats.get("status"), message=stats.get("message"), stats=stats)
+        return out
+    classes = stats["classes"]
+    out.update(
+        status="ok",
+        value=round(stats["green_canopy_pct"] / 100.0, 3),
+        green_canopy_pct=stats["green_canopy_pct"],
+        dense_pct=classes["dense_canopy"]["pct"],
+        sparse_pct=classes["sparse_canopy"]["pct"],
+        bare_soil_pct=classes["bare_soil"]["pct"],
+        water_pct=classes["water"]["pct"],
+        other_pct=classes["other"]["pct"],
+        valid_pixels=stats["valid_pixels"],
+        total_pixels=stats["total_pixels"],
+        field_coverage_pct=stats["field_coverage_pct"],
+        image_date=stats["image_date"],
+        stats=stats,
+    )
+    return out
+
+
 class CropAnalysisService:
     @classmethod
     async def analyze_field(cls, *, field: Any) -> Dict[str, Any]:
@@ -196,6 +252,7 @@ class CropAnalysisService:
         stage_season = crop_prediction.get("season")
 
         cover = canopy_cover(latest["NDVI"])
+        insights = _insights(state)
         print(
             f"[Crop analysis] {field.field_id}: cycle={cycles.get('status')} crop={crop_prediction.get('label')} "
             f"({crop_prediction.get('basis')}, p={crop_prediction.get('probability')}) stage={stage.get('stage')} "
@@ -218,13 +275,11 @@ class CropAnalysisService:
                 "awaiting": state.get("awaiting"),
             },
             "growthStage": {**stage, "season": stage_season},
+            "cropIdentification": insights.get("crop_identification"),
+            "stageOutlook": insights.get("stage_outlook"),
+            "anomalies": insights.get("anomalies"),
             "indices": {**{k: latest.get(k) for k in INDEX_KEYS}, "date": latest["date"]},
-            "canopyCover": {
-                "value": cover,
-                "date": latest["date"],
-                "basis": "estimated",
-                "method": "Carlson & Ripley (1997): ((NDVI - 0.15) / (0.90 - 0.15))²",
-            },
+            "canopyCover": _canopy_cover(classification_map, latest, cover),
             "timeSeries": time_series,
             "classificationMap": classification_map,
             "area": {

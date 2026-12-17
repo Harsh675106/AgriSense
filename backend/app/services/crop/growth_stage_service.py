@@ -1,6 +1,7 @@
 """Crop growth stage.
 
-Known crop (confirmed by the farmer, or estimated with probability >= 0.8) and a sowing date:
+A crop with a stage schedule (confirmed by the farmer, or the best estimate, whose basis travels with the result)
+and a sowing date (the farmer's, or the satellite green-up):
   stage = typical Punjab stage schedule (crop_calendar.py) at the temperature-adjusted days since
   sowing (thermal_time.py), plus the FAO-56 stage used for irrigation. The satellite crop cycle
   is used as a cross-check (a crop cannot be flowering while its canopy is still emerging, and a
@@ -112,7 +113,8 @@ async def detect_growth_stage(
         method = "crop_calendar_gdd"
     except WeatherDataError as exc:
         adjusted = float(days)
-        warnings.append(f"Temperature adjustment unavailable ({exc}); stage uses calendar days.")
+        logger.warning("Temperature adjustment unavailable: %s", exc)
+        warnings.append("Temperature adjustment unavailable; stage uses calendar days.")
         method = "crop_calendar_days"
 
     stage, upcoming = agronomic_stage(params, adjusted)

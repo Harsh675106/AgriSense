@@ -227,16 +227,10 @@ export const WeatherPage: React.FC = () => {
         <div className="weather-footer-item">
           <Cpu size={14} />
           <span>
-            Forecast: <strong>Open-Meteo</strong> · Model: <strong>{forecast.metadata.primary_model}</strong>
+            Forecast for your field
           </span>
         </div>
         <div className="weather-footer-meta">
-          <span>
-            Model grid point:{" "}
-            {typeof forecast.metadata?.latitude === "number" && typeof forecast.metadata?.longitude === "number"
-              ? `${forecast.metadata.latitude.toFixed(2)}°N, ${forecast.metadata.longitude.toFixed(2)}°E`
-              : "—"}
-          </span>
           <span>Timezone: {forecast.metadata.timezone_abbreviation} (UTC+05:30)</span>
         </div>
       </footer>
